@@ -20,7 +20,7 @@ afterEach(() => {
 // Mesmo quirk do SessionExpiredInterceptor do app Android (ver client.ts):
 // um 401 é normal em /login (senha errada), mas em qualquer outro endpoint
 // significa sessão expirada — comportamento crítico o suficiente (afeta
-// todo o app) pra merecer teste dedicado.
+// todo o app) para merecer teste dedicado.
 describe('post — tratamento de 401 e "Login Failure"', () => {
   it('401 em /login é só falha de login normal, não lança SessaoExpiradaError', async () => {
     mockFetchUmaVez({ status: 401, ok: false, json: { success: false, message: 'Authentication failed for user [x]' } })

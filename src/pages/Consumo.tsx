@@ -38,7 +38,7 @@ function formatarDiaCurto(dataIso: string): { diaMes: string; diaSemana: string 
 }
 
 export default function Consumo() {
-  const hoje = new Date()
+  const [hoje] = useState(() => new Date())
   const [ano, setAno] = useState(hoje.getFullYear())
   const [mes, setMes] = useState(hoje.getMonth() + 1)
   const [escolhendoMes, setEscolhendoMes] = useState(false)
@@ -48,9 +48,8 @@ export default function Consumo() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
-  const [sessaoAtual, setSessaoAtual] = useState<SessaoAtual | null | undefined>(undefined)
-  // Consulta da sessão falhou (rede, servidor): não é o mesmo que "Offline".
-  const [falhaSessao, setFalhaSessao] = useState(false)
+  // Sessão consultada para a conexão `de`; falha (rede, servidor) não é o mesmo que "Offline".
+  const [consultaSessao, setConsultaSessao] = useState<{ de: ConsumoPorContrato; sessao: SessaoAtual | null; falha: boolean } | null>(null)
 
   useEffect(() => {
     carregar()
@@ -80,19 +79,20 @@ export default function Consumo() {
     [consumoPorContrato, cpePkSelecionado],
   )
 
+  // Resultado de outra conexão (ou de antes de atualizar) conta como "verificando".
+  const consultaAtual = consultaSessao && consultaSessao.de === consumoSelecionado ? consultaSessao : null
+  const sessaoAtual = consultaAtual ? consultaAtual.sessao : undefined
+  const falhaSessao = consultaAtual?.falha ?? false
+
   useEffect(() => {
-    setSessaoAtual(undefined)
-    setFalhaSessao(false)
     if (consumoSelecionado == null) return
     let cancelado = false
     buscarSessaoAtualPorCpe(consumoSelecionado.cpePk)
       .then((sessao) => {
-        if (!cancelado) setSessaoAtual(sessao)
+        if (!cancelado) setConsultaSessao({ de: consumoSelecionado, sessao, falha: false })
       })
       .catch(() => {
-        if (cancelado) return
-        setSessaoAtual(null)
-        setFalhaSessao(true)
+        if (!cancelado) setConsultaSessao({ de: consumoSelecionado, sessao: null, falha: true })
       })
     return () => {
       cancelado = true
@@ -127,8 +127,7 @@ export default function Consumo() {
     ? Math.max(1, ...consumoSelecionado.dias.map((d) => d.rxBytes + d.txBytes))
     : 1
   // Data local: toISOString é UTC e, depois das 21h, já marcava o dia seguinte.
-  const agora = new Date()
-  const hojeIso = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`
+  const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
 
   return (
     <PullToRefresh aoAtualizar={carregar}>

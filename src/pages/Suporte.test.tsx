@@ -50,7 +50,7 @@ afterEach(() => {
 })
 
 // Regressão: buscarCategorias() falhando no mount deixava "categorias"
-// vazio pro resto da sessão — abrirDialog() avisava "tente novamente" mas
+// vazio para o resto da sessão — abrirDialog() avisava "tente novamente" mas
 // nada de fato tentava de novo.
 describe('Suporte — retry de categorias', () => {
   it('tenta buscar categorias de novo ao abrir "Novo chamado" se a carga inicial falhou', async () => {

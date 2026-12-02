@@ -3,7 +3,7 @@ import { MdGetApp, MdKeyboardArrowRight, MdVisibility, MdVisibilityOff } from 'r
 import { IcClose, IcWhatsapp } from '../components/IconesApp'
 import { useNavigate } from 'react-router-dom'
 import { contasSalvas, esquecerConta, fotoDaConta, type ContaSalva } from '../utils/contaLocal'
-import { mascararDocumento } from '../utils/recibo'
+import { mascararDocumento, nomeParaExibir } from '../utils/formatacao'
 import { useSessao } from '../auth/useSessao'
 import ModalInstalarIos from '../components/ModalInstalarIos'
 import AjudaLogin from '../components/AjudaLogin'
@@ -30,14 +30,7 @@ export default function Login() {
   const navigate = useNavigate()
   const { podeInstalar, podeInstalarIos, aoClicarInstalar, modalIosAberto, fecharModalIos } = usePwaInstall()
 
-  // Em iOS não existe prompt automático do navegador (ver usePwaInstall.ts)
-  // — esse é o jeito de aparecer "sozinho" logo na tela de login, já que é
-  // a primeira tela que o cliente vê antes mesmo de entrar. Aparece de
-  // novo a cada visita à tela de login enquanto o app não for instalado
-  // (sem "só uma vez" salvo em localStorage) — se o cliente ignorar ou
-  // fechar sem seguir o passo a passo, o botão "Instalar app" abaixo
-  // continua disponível a qualquer momento, sem depender de ver esse aviso
-  // de novo.
+  // iOS não tem prompt de instalação: mostra o passo a passo a cada visita ao login.
   useEffect(() => {
     if (!podeInstalarIos) return
     aoClicarInstalar()
@@ -70,14 +63,15 @@ export default function Login() {
             {contas.map((conta) => {
               const foto = fotoDaConta(conta.documento)
               const ativa = usuario.replace(/\D/g, '') === conta.documento
+              const nome = conta.nome ? nomeParaExibir(conta.nome) : null
               return (
                 <div key={conta.documento} className={`login-conta ${ativa ? 'ativa' : ''}`}>
                   <button type="button" className="login-conta-escolher" onClick={() => escolherConta(conta)}>
                     <span className="login-conta-avatar" aria-hidden="true">
-                      {foto ? <img src={foto} alt="" /> : (conta.nome ?? 'C').charAt(0).toUpperCase()}
+                      {foto ? <img src={foto} alt="" /> : (nome ?? 'C').charAt(0)}
                     </span>
                     <span className="login-conta-textos">
-                      <strong>{conta.nome ?? 'Cliente HOTNET'}</strong>
+                      <strong>{nome ?? 'Cliente HOTNET'}</strong>
                       <span>{mascararDocumento(conta.documento) ?? conta.documento}</span>
                     </span>
                   </button>
@@ -89,7 +83,7 @@ export default function Login() {
                       setContas(contasSalvas())
                       if (ativa) setUsuario('')
                     }}
-                    aria-label={`Esquecer a conta de ${conta.nome ?? 'cliente'}`}
+                    aria-label={`Esquecer a conta de ${nome ?? 'cliente'}`}
                   >
                     <IcClose size={18} />
                   </button>

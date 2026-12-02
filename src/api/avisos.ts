@@ -40,24 +40,20 @@ export async function confirmarLeitura(noticePk: number): Promise<void> {
 }
 
 /**
- * Traduz o código de notice_type pra um texto explicativo.
- *
- * IMPORTANTE: essa numeração é uma HIPÓTESE DE TRABALHO, baseada em só 2
- * exemplos reais observados (tipo 4 e tipo 5), seguindo a mesma numeração
- * já confirmada pra contract_status (0=Desativado, 1=Ativado, 2=Alertado,
- * 3=Pendente, 4=Bloqueado, 5=Cancelado) — mesmo critério do app Android.
+ * Texto de cada notice_type. Numeração suposta igual à de contract_status (2 alerta,
+ * 3 pendente, 4 bloqueado, 5 cancelado); só 4 e 5 foram vistos em produção.
  */
 export function descricaoDoTipo(tipo: number | null): { titulo: string; descricao: string } {
   switch (tipo) {
     case 2:
       return {
         titulo: 'Alerta na sua conexão',
-        descricao: 'Notamos uma situação de alerta no seu contrato. Dá uma olhada nos seus boletos pra evitar que a conexão seja bloqueada.',
+        descricao: 'Há uma situação de alerta no seu contrato. Confira seus boletos para evitar o bloqueio da conexão.',
       }
     case 3:
       return {
         titulo: 'Pendência no seu contrato',
-        descricao: 'Existe uma pendência no seu contrato que pode afetar sua conexão em breve. Vale a pena conferir seus boletos.',
+        descricao: 'Existe uma pendência no seu contrato que pode afetar sua conexão em breve. Confira seus boletos.',
       }
     case 4:
       return {
@@ -67,7 +63,7 @@ export function descricaoDoTipo(tipo: number | null): { titulo: string; descrica
     case 5:
       return {
         titulo: 'Seu contrato foi cancelado',
-        descricao: 'Se tiver alguma dúvida sobre esse cancelamento, nossa equipe está à disposição pra te ajudar.',
+        descricao: 'Em caso de dúvida sobre o cancelamento, nossa equipe está à disposição para ajudar.',
       }
     default:
       return {

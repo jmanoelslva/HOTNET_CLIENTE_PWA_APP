@@ -16,7 +16,7 @@ vi.mock('../api/suporte', async () => {
 })
 
 // jsdom não implementa scrollIntoView — DetalheChamado chama isso a cada
-// carga pra rolar o chat pro fim.
+// carga para rolar o chat para o fim.
 Element.prototype.scrollIntoView = vi.fn()
 
 function renderizar() {
@@ -42,7 +42,7 @@ afterEach(() => {
 })
 
 describe('DetalheChamado — acessibilidade do chat', () => {
-  it('a lista de mensagens tem role="log" com aria-live pra leitor de tela anunciar novidades', async () => {
+  it('a lista de mensagens tem role="log" com aria-live para o leitor de tela anunciar novidades', async () => {
     vi.mocked(apiSuporte.buscarOperacoes).mockResolvedValue([])
     renderizar()
     const log = await screen.findByRole('log')
@@ -51,7 +51,7 @@ describe('DetalheChamado — acessibilidade do chat', () => {
 })
 
 // Sem isso, o polling de 10s continuava rodando com o app minimizado —
-// gasto de dados/bateria à toa, principalmente pesado pra quem já está
+// gasto de dados/bateria à toa, principalmente pesado para quem já está
 // numa conexão ruim (o próprio público de um portal de cliente de ISP).
 describe('DetalheChamado — polling pausa em segundo plano', () => {
   beforeEach(() => {

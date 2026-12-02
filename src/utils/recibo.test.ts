@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
-  dataIsoParaBr,
   formatarCentavosComSinal,
   linhasDemonstrativo,
   acrescimosCentavos,
   tituloSemAcrescimosCentavos,
-  mascararDocumento,
   montarDadosRecibo,
   numeroRecibo,
   paraCentavos,
-  rotuloDocumento,
   valorPorExtenso,
 } from './recibo'
+import { formatarDataBr, mascararDocumento, rotuloDocumento } from './formatacao'
 
 // Mesmos casos do ReciboTest do app Android.
 describe('recibo — valor por extenso', () => {
@@ -46,7 +44,7 @@ describe('recibo — documento e formatos', () => {
     expect(paraCentavos('50.00')).toBe(5000)
     expect(paraCentavos('52,35')).toBe(5235)
     expect(paraCentavos('')).toBeNull()
-    expect(dataIsoParaBr('2026-10-08 12:00:00')).toBe('08/10/2026')
+    expect(formatarDataBr('2026-10-08 12:00:00')).toBe('08/10/2026')
     expect(formatarCentavosComSinal(-450).startsWith('−')).toBe(true)
   })
 })

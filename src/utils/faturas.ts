@@ -1,9 +1,9 @@
 import type { FaturaDto } from '../api/client'
+import { formatarDataBr } from './formatacao'
 
 /** Em aberto e com dias de atraso — mesma regra da aba "Atrasado" de Boletos. */
 export function estaVencida(fatura: FaturaDto): boolean {
-  const dias = Number.parseInt(fatura.days_late ?? '', 10) || 0
-  return !fatura.invoice_date_credit && dias > 0
+  return !fatura.invoice_date_credit && diasDeAtraso(fatura) > 0
 }
 
 /**
@@ -18,7 +18,8 @@ export function diasDeAtraso(fatura: FaturaDto): number {
   return Number.parseInt(fatura.days_late ?? '', 10) || 0
 }
 
-function numero(valor: string | undefined): number {
+/** Valor do Controllr ("89.90" ou "89,90"); inválido = NaN. */
+export function paraNumero(valor: string | null | undefined): number {
   const n = Number.parseFloat(String(valor ?? '').replace(',', '.'))
   return Number.isFinite(n) ? n : Number.NaN
 }
@@ -38,9 +39,9 @@ export interface Encargos {
 export function encargosDetalhados(fatura: FaturaDto): Encargos | null {
   const dias = diasDeAtraso(fatura)
   if (dias <= 0) return null
-  const original = numero(fatura.invoice_amount_document)
-  const multaPct = numero(fatura.invoice_rate_fine)
-  const jurosPct = numero(fatura.invoice_rate_interest)
+  const original = paraNumero(fatura.invoice_amount_document)
+  const multaPct = paraNumero(fatura.invoice_rate_fine)
+  const jurosPct = paraNumero(fatura.invoice_rate_interest)
   if (![original, multaPct, jurosPct].every(Number.isFinite)) return null
   const multa = original * (multaPct / 100)
   const juros = original * (jurosPct / 100) * dias
@@ -50,17 +51,28 @@ export function encargosDetalhados(fatura: FaturaDto): Encargos | null {
 /** Valor a mostrar: com encargos quando vencido, senão o do título. */
 export function valorAtual(fatura: FaturaDto): number {
   const e = estaVencida(fatura) ? encargosDetalhados(fatura) : null
-  const original = numero(fatura.invoice_amount_document)
+  const original = paraNumero(fatura.invoice_amount_document)
   return e?.total ?? (Number.isFinite(original) ? original : 0)
+}
+
+/** Valor efetivamente pago (com encargos ou desconto); sem ele, o do título. */
+export function valorPago(fatura: FaturaDto): number {
+  return paraNumero(fatura.invoice_amount_paid || fatura.invoice_amount_document) || 0
+}
+
+/** Data do pagamento mais recente ("yyyy-MM-dd…" ordena como texto). */
+export function ultimoPagamento(faturas: FaturaDto[]): string | null {
+  return (
+    faturas
+      .map((f) => f.invoice_date_credit)
+      .filter((d): d is string => !!d)
+      .sort()
+      .at(-1) ?? null
+  )
 }
 
 export function formatarMoeda(valor: number): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
-
-export function formatarDataBr(iso: string | undefined): string {
-  const partes = (iso ?? '').split(' ')[0].split('-')
-  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : (iso ?? '')
 }
 
 const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']

@@ -12,6 +12,7 @@ import { useToast } from '../components/Toast/useToast'
 import EstadoVazio from '../components/EstadoVazio'
 import { useSessao } from '../auth/useSessao'
 import { abrirWhatsappSuporte } from '../utils/whatsapp'
+import { formatarMoeda, paraNumero } from '../utils/faturas'
 import './Contratos.css'
 
 // contract_status: ponto colorido + texto, como no app Android.
@@ -24,9 +25,8 @@ const STATUS: Record<number, { texto: string; ponto: string }> = {
   5: { texto: 'Cancelado', ponto: '#b0bac5' },
 }
 
-function formatarMoeda(valorBruto: string | null): string {
-  const valor = Number.parseFloat(valorBruto ?? '')
-  return (Number.isFinite(valor) ? valor : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+function formatarValor(valorBruto: string | null): string {
+  return formatarMoeda(paraNumero(valorBruto) || 0)
 }
 
 /** "2019-03-15" → "março de 2019". */
@@ -133,7 +133,7 @@ export default function Contratos() {
 
             <RotuloGrupo>Resumo</RotuloGrupo>
             <BlocoBranco>
-              <LinhaItem icone={IcPayments} tom="primaria" rotulo="Valor mensal" titulo={formatarMoeda(contrato.valor)} />
+              <LinhaItem icone={IcPayments} tom="primaria" rotulo="Valor mensal" titulo={formatarValor(contrato.valor)} />
               {contrato.diaPagamento != null && (
                 <LinhaItem icone={IcSchedule} tom="primaria" rotulo="Vencimento" titulo={`Todo dia ${contrato.diaPagamento}`} />
               )}
@@ -151,7 +151,7 @@ export default function Contratos() {
                       tom={item.ehEquipamento ? 'perigo' : 'primaria'}
                       rotulo={item.ehEquipamento ? 'Equipamento' : 'Plano'}
                       titulo={item.nome}
-                      fim={<strong className="contrato-item-valor">{formatarMoeda(item.valor)}</strong>}
+                      fim={<strong className="contrato-item-valor">{formatarValor(item.valor)}</strong>}
                     />
                   ))}
                 </BlocoBranco>

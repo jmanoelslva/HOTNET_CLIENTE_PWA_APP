@@ -94,7 +94,7 @@ export default function AlterarSenha() {
         setErro(resposta.message || 'Não foi possível alterar a senha. Tente novamente.')
       }
     } catch (excecao) {
-      // Sessão expirada: o aviso global já leva pro login.
+      // Sessão expirada: o aviso global já leva para o login.
       if (excecao instanceof SessaoExpiradaError) return
       setErro(excecao instanceof Error ? excecao.message : 'Não foi possível alterar a senha. Tente novamente.')
     } finally {

@@ -1,62 +1,45 @@
 import { act, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StatusBanners from './StatusBanners'
 
-const updateServiceWorker = vi.fn()
-let needRefresh = false
+let opcoesRegistro: { onNeedReload?: () => void } = {}
 
-// Módulo virtual do vite-plugin-pwa — não existe fora do build real, então
-// o próprio hook precisa ser mockado pra testar o componente isolado.
+// Módulo virtual do vite-plugin-pwa: só existe no build.
 vi.mock('virtual:pwa-register/react', () => ({
-  useRegisterSW: () => ({
-    needRefresh: [needRefresh, vi.fn()],
-    offlineReady: [false, vi.fn()],
-    updateServiceWorker,
-  }),
+  useRegisterSW: (opcoes: { onNeedReload?: () => void }) => {
+    opcoesRegistro = opcoes
+    return { needRefresh: [false, vi.fn()], offlineReady: [false, vi.fn()], updateServiceWorker: vi.fn() }
+  },
 }))
 
-function ficarOffline() {
-  Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true })
-  act(() => window.dispatchEvent(new Event('offline')))
-}
+const marcarVersaoNova = vi.fn()
+vi.mock('../utils/atualizacaoApp', () => ({ marcarVersaoNova: () => marcarVersaoNova() }))
 
-function ficarOnline() {
-  Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true })
-  act(() => window.dispatchEvent(new Event('online')))
+function definirOnline(valor: boolean) {
+  Object.defineProperty(window.navigator, 'onLine', { value: valor, configurable: true })
+  act(() => window.dispatchEvent(new Event(valor ? 'online' : 'offline')))
 }
 
 afterEach(() => {
-  needRefresh = false
-  ficarOnline()
+  definirOnline(true)
   vi.clearAllMocks()
 })
 
 describe('StatusBanners', () => {
-  it('não mostra nada quando está online e não há atualização', () => {
+  it('não mostra nada quando está online', () => {
     const { container } = render(<StatusBanners />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it('avisa que está sem conexão quando o navegador fica offline', () => {
     render(<StatusBanners />)
-    ficarOffline()
+    definirOnline(false)
     expect(screen.getByText('Sem conexão com a internet')).toBeInTheDocument()
   })
 
-  it('avisa de nova versão e aciona a atualização ao clicar', async () => {
-    needRefresh = true
+  it('versão nova ativada não recarrega na hora: fica para a troca de tela', () => {
     render(<StatusBanners />)
-    expect(screen.getByText('Nova versão disponível')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
-    expect(updateServiceWorker).toHaveBeenCalledWith(true)
-  })
-
-  it('prioriza o aviso de offline sobre o de atualização', () => {
-    needRefresh = true
-    render(<StatusBanners />)
-    ficarOffline()
-    expect(screen.getByText('Sem conexão com a internet')).toBeInTheDocument()
-    expect(screen.queryByText('Nova versão disponível')).not.toBeInTheDocument()
+    opcoesRegistro.onNeedReload?.()
+    expect(marcarVersaoNova).toHaveBeenCalledOnce()
   })
 })

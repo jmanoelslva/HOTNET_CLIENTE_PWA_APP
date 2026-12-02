@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useFecharComVoltar } from '../hooks/useFecharComVoltar'
-import { compartilharPdf, pdfRecibo } from '../utils/pdfDocumentos'
+import { baixarPdf, compartilharPdf, pdfRecibo } from '../utils/pdfDocumentos'
 import { IcClose, IcDownload, IcShare } from './IconesApp'
 import { listarDetalhesFatura, listarItensContrato, urlImpressaoBoleto, type FaturaDto } from '../api/client'
 import { buscarDadosCliente } from '../api/cadastro'
@@ -15,11 +15,11 @@ import {
   montarDadosRecibo,
   numeroRecibo,
   paraCentavos,
-  rotuloDocumento,
   valorPorExtenso,
   type DadosRecibo,
   type ItemRecibo,
 } from '../utils/recibo'
+import { rotuloDocumento } from '../utils/formatacao'
 import './ReciboModal.css'
 
 async function itensDaFatura(invoicePk: number): Promise<ItemRecibo[]> {
@@ -95,12 +95,7 @@ export default function ReciboModal({ fatura, cpf, onFechar }: Props) {
       const blob = await pdfRecibo(d)
       const nome = `recibo-hotnet-${numeroRecibo(d)}.pdf`
       if (modo === 'salvar') {
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = nome
-        a.click()
-        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+        baixarPdf(blob, nome)
         toast('Recibo salvo em PDF.', 'sucesso')
       } else if ((await compartilharPdf(blob, nome, `Recibo HOTNET ${numeroRecibo(d)}`)) === 'baixado') {
         toast('Recibo salvo em PDF.', 'sucesso')

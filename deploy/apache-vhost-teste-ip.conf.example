@@ -1,5 +1,5 @@
 # Exemplo de VirtualHost Apache para teste TEMPORÁRIO via IP puro,
-# sem domínio nem HTTPS — só pra abrir direto de um smartphone durante
+# sem domínio nem HTTPS — só para abrir direto de um smartphone durante
 # o desenvolvimento (ex: http://45.237.95.186:8080/).
 #
 # Diferente do vhost de produção real (apache-vhost.conf.example, que
@@ -12,7 +12,7 @@
 # Requer os módulos: proxy, proxy_http, headers, rewrite
 # (a2enmod proxy proxy_http headers rewrite)
 #
-# Ajuste o DocumentRoot pro local real onde o conteúdo de dist/ for
+# Ajuste o DocumentRoot para o local real onde o conteúdo de dist/ for
 # publicado nesse servidor.
 
 # Garanta que a porta 8080 está sendo escutada (uma vez só, no
@@ -47,7 +47,7 @@
     ProxyPass        /api/ https://controllr.hotnet.net.br/
     ProxyPassReverse /api/ https://controllr.hotnet.net.br/
 
-    # Reescreve o domínio do cookie de controllr.hotnet.net.br pro IP:porta atual.
+    # Reescreve o domínio do cookie de controllr.hotnet.net.br para o IP:porta atual.
     Header edit* Set-Cookie "domain=controllr\.hotnet\.net\.br" "domain=45.237.95.186"
 
     # OBRIGATÓRIO nesse teste sem HTTPS: remove a flag "Secure" do

@@ -5,6 +5,8 @@
  * encargos/desconto pela diferença entre pago e título. Valores em centavos.
  */
 
+import { formatarDataBr, mascararDocumento, rotuloDocumento } from './formatacao'
+
 export interface ItemRecibo {
   nome: string
   valorCentavos: number
@@ -57,26 +59,6 @@ export function formatarReais(centavos: number): string {
 /** Valor negativo (desconto) sai como "− R$ 4,50". */
 export function formatarCentavosComSinal(centavos: number): string {
   return centavos < 0 ? `− ${formatarReais(-centavos)}` : formatarReais(centavos)
-}
-
-/** CPF/CNPJ parcialmente oculto, pro recibo que circula por WhatsApp: ***.456.789-** ou **.345.678/0001-** */
-export function mascararDocumento(documento: string | null | undefined): string | null {
-  const d = documento?.replace(/\D/g, '') ?? ''
-  if (d.length === 11) return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`
-  if (d.length === 14) return `**.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-**`
-  return null
-}
-
-/** "CPF" ou "CNPJ", pelo formato mascarado de [mascararDocumento]. */
-export function rotuloDocumento(mascarado: string): string {
-  return mascarado.includes('/') ? 'CNPJ' : 'CPF'
-}
-
-/** "yyyy-MM-dd[ HH:mm:ss]" → "dd/MM/yyyy"; formato inesperado volta como veio. */
-export function dataIsoParaBr(raw: string): string {
-  const partes = raw.split(' ')[0].split('-')
-  if (partes.length !== 3) return raw
-  return `${partes[2]}/${partes[1]}/${partes[0]}`
 }
 
 const UNIDADES = [
@@ -227,8 +209,8 @@ export function montarDadosRecibo(
     documentoMascarado: mascararDocumento(documento),
     contratoNumero: fatura.contract_number ?? null,
     plano: plano?.trim() || null,
-    vencimento: dataIsoParaBr(fatura.invoice_date_due ?? ''),
-    dataCredito: dataIsoParaBr(credito),
+    vencimento: formatarDataBr(fatura.invoice_date_due ?? ''),
+    dataCredito: formatarDataBr(credito),
     tituloCentavos: titulo,
     // Sem invoice_amount_paid, assume pago = título (não inventa encargo).
     pagoCentavos: paraCentavos(fatura.invoice_amount_paid) ?? titulo,
@@ -236,7 +218,7 @@ export function montarDadosRecibo(
   }
 }
 
-/** Texto pra compartilhar (WhatsApp, e-mail…), mesmo conteúdo do recibo. */
+/** Texto para compartilhar (WhatsApp, e-mail…), mesmo conteúdo do recibo. */
 export function textoRecibo(d: DadosRecibo): string {
   const linhas = [
     `*Recibo de pagamento HOTNET* · Nº ${numeroRecibo(d)}`,

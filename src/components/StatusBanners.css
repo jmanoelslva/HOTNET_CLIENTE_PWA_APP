@@ -19,18 +19,3 @@
 .status-banner-offline {
   background: var(--cor-texto-desabilitado);
 }
-
-.status-banner-atualizar {
-  background: var(--cor-primaria);
-}
-
-.status-banner-atualizar button {
-  border: none;
-  border-radius: 6px;
-  padding: 4px 12px;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--cor-primaria-escura);
-  background: var(--cor-branco-fixo);
-  cursor: pointer;
-}

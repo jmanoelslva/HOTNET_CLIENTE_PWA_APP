@@ -20,7 +20,15 @@
 }
 
 .aviso-gate-icone {
-  font-size: 40px;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cor-terciaria-container);
+  color: var(--cor-terciaria);
 }
 
 .aviso-gate-card h1 {
@@ -48,12 +56,18 @@
   height: 48px;
   width: 100%;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--raio-md);
   color: var(--cor-branco-fixo);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   background: var(--cor-primaria);
+}
+
+@media (hover: hover) {
+  .aviso-gate-card button:hover:not(:disabled) {
+    background: var(--cor-primaria-escura);
+  }
 }
 
 .aviso-gate-card button:disabled {

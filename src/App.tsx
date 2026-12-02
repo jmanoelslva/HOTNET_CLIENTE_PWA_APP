@@ -13,8 +13,7 @@ import { aplicarVersaoNovaSePreciso } from './utils/atualizacaoApp'
 import { atualizarCorDasBarras } from './utils/tema'
 import { registrarTela } from './utils/pilhaNavegacao'
 
-// Uma página por chunk — carregada só quando o cliente navega até ela, em
-// vez de tudo num bundle inicial só (a lista de rotas só cresce).
+// Uma página por chunk, carregada sob demanda.
 const AlterarSenha = lazy(() => import('./pages/AlterarSenha'))
 const Boletos = lazy(() => import('./pages/Boletos'))
 const Cadastro = lazy(() => import('./pages/Cadastro'))
@@ -31,9 +30,7 @@ const Seguranca = lazy(() => import('./pages/Seguranca'))
 const Sobre = lazy(() => import('./pages/Sobre'))
 const Suporte = lazy(() => import('./pages/Suporte'))
 
-// Telas onde a barra de navegação não aparece: login (ainda sem sessão)
-// e o chat de um chamado (já tem sua própria barra fixa de envio no
-// rodapé, sobreporia as duas).
+// Sem barra no login e no chat do chamado (que tem a própria barra de envio).
 function mostrarBottomNav(pathname: string): boolean {
   if (pathname === '/login') return false
   if (pathname.startsWith('/suporte/')) return false
@@ -54,8 +51,7 @@ function App() {
     return () => document.removeEventListener('visibilitychange', aoMudar)
   }, [])
 
-  // Versão nova já instalada: a troca de tela recarrega já na tela de
-  // destino (ver utils/atualizacaoApp.ts).
+  // Versão nova já ativa: recarrega na tela de destino (utils/atualizacaoApp.ts).
   useEffect(() => {
     aplicarVersaoNovaSePreciso()
     atualizarCorDasBarras()
@@ -68,19 +64,21 @@ function App() {
   }, [location.key, location.pathname, tipoNavegacao])
 
   return (
-    <AvisoGate>
-      <StatusBanners />
-      <AvisoCopiadoHost />
+    <>
+      {/* Fora do AvisoGate: os avisos da conta só aparecem depois do PIN. */}
       {logado && cpf && bloqueado && pinAtivo(cpf) && precisaDesbloquear() && (
         <BloqueioPin
           documento={cpf}
           onDesbloquear={() => setBloqueado(false)}
           onSair={() => {
             setBloqueado(false)
-            sair()
+            void sair()
           }}
         />
       )}
+      <AvisoGate>
+      <StatusBanners />
+      <AvisoCopiadoHost />
       <Suspense fallback={<Spinner tela />}>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -201,7 +199,8 @@ function App() {
       </Suspense>
 
       {logado && mostrarBottomNav(location.pathname) && <BottomNav />}
-    </AvisoGate>
+      </AvisoGate>
+    </>
   )
 }
 

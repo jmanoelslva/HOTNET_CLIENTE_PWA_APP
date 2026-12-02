@@ -12,11 +12,11 @@ import {
   formatarReais,
   linhasDemonstrativo,
   numeroRecibo,
-  rotuloDocumento,
   tituloSemAcrescimosCentavos,
   valorPorExtenso,
   type DadosRecibo,
 } from './recibo'
+import { rotuloDocumento } from './formatacao'
 import type { DadosQuitacao } from './quitacao'
 
 /**

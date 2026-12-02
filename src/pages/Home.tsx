@@ -7,30 +7,19 @@ import { buscarDadosCliente } from '../api/cadastro'
 import { buscarContratos, type Contrato } from '../api/contratos'
 import { buscarConsumoDoMes, buscarSessaoAtualPorCpe, totalBytes, vincularContratos, type ConsumoPorContrato } from '../api/consumo'
 import { contarBoletosAtrasados, situacaoDosContratos } from '../api/situacao'
-import { informarPagamento, listarBoletos, type FaturaDto } from '../api/client'
-import FolhaConfirmar from '../components/FolhaConfirmar'
+import { listarBoletos, type FaturaDto } from '../api/client'
+import { useInformarPagamento } from '../hooks/useInformarPagamento'
 import CartaoBoleto from '../components/CartaoBoleto'
 import FolhaQrCode from '../components/FolhaQrCode'
 import TourInicio from '../components/TourInicio'
 import { tourJaVisto } from '../utils/tour'
 import { adiarLembreteSenha, fotoDaConta, lembrarConta, mostrarLembreteSenha } from '../utils/contaLocal'
 import ChecklistConexao from '../components/ChecklistConexao'
-import { useToast } from '../components/Toast/useToast'
-import { formatarBytes } from '../utils/formatacao'
-import { estaVencida } from '../utils/faturas'
+import { formatarBytes, formatarDataBr, nomeParaExibir } from '../utils/formatacao'
+import { estaVencida, ultimoPagamento } from '../utils/faturas'
 import { abrirWhatsappSuporte } from '../utils/whatsapp'
 import PullToRefresh from '../components/PullToRefresh'
 import './Home.css'
-
-// "Olá, Nome", como main_saudacao_formato do app.
-function saudacaoPorHorario(primeiroNome: string): string {
-  return `Olá, ${primeiroNome}`
-}
-
-function formatarData(data: string | undefined): string {
-  const partes = (data ?? '').split(' ')[0].split('-')
-  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : ''
-}
 
 /** Boleto mais urgente: o atrasado mais antigo; senão, o em aberto que vence primeiro. */
 function boletoMaisUrgente(faturas: FaturaDto[]): FaturaDto | null {
@@ -38,11 +27,6 @@ function boletoMaisUrgente(faturas: FaturaDto[]): FaturaDto | null {
     .filter((f) => !f.invoice_date_credit)
     .sort((a, b) => (a.invoice_date_due ?? '').localeCompare(b.invoice_date_due ?? ''))
   return abertas.find(estaVencida) ?? abertas[0] ?? null
-}
-
-function ultimoPagamento(faturas: FaturaDto[]): string | null {
-  const datas = faturas.map((f) => f.invoice_date_credit).filter((d): d is string => !!d)
-  return datas.sort().at(-1) ?? null
 }
 
 type EstadoConexao = 'online' | 'offline' | 'verificando' | 'indisponivel' | 'bloqueado' | 'cancelado'
@@ -74,28 +58,28 @@ const DESCRICAO: Record<EstadoConexao, string> = {
 export default function Home() {
   const { cpf } = useSessao()
   const navigate = useNavigate()
-  const { toast } = useToast()
   const [nomeExibido, setNomeExibido] = useState('Cliente')
   const [nomeCompleto, setNomeCompleto] = useState<string | null>(null)
 
   const [consumoContratos, setConsumoContratos] = useState<ConsumoPorContrato[]>([])
   const [cpePkSelecionado, setCpePkSelecionado] = useState<number | null>(null)
   const [planoSemConsumo, setPlanoSemConsumo] = useState<string | null>(null)
-  const [online, setOnline] = useState<boolean | null | undefined>(undefined)
+  // Resultado da sessão para a conexão `de`: true online, false offline, null falhou.
+  const [consultaSessao, setConsultaSessao] = useState<{ de: ConsumoPorContrato; online: boolean | null } | null>(null)
   const [contratos, setContratos] = useState<Contrato[]>([])
   const [faturas, setFaturas] = useState<FaturaDto[] | null>(null)
   const [detalhesAbertos, setDetalhesAbertos] = useState(false)
-  const [checklistAberto, setChecklistAberto] = useState(false)
+  const location = useLocation()
+  const pediuDiagnostico = (location.state as { diagnostico?: boolean } | null)?.diagnostico === true
+  // "Fazer diagnóstico" vindo do Teste de velocidade já abre o checklist.
+  const [checklistAberto, setChecklistAberto] = useState(pediuDiagnostico)
   const [boletosAtrasados, setBoletosAtrasados] = useState<number | null>(null)
-  const [confirmarJaPaguei, setConfirmarJaPaguei] = useState<FaturaDto | null>(null)
   const [qrCode, setQrCode] = useState<string | null>(null)
-  const [informados, setInformados] = useState<Set<number>>(new Set())
+  const pagamento = useInformarPagamento()
   const [lembreteSenha, setLembreteSenha] = useState(() => mostrarLembreteSenha(cpf))
   const foto = fotoDaConta(cpf)
-  const location = useLocation()
   // Guia da primeira vez (ou "Veja o guia rápido" em Dúvidas).
   const pediuGuia = (location.state as { tour?: boolean } | null)?.tour === true
-  const pediuDiagnostico = (location.state as { diagnostico?: boolean } | null)?.diagnostico === true
   const [tourAberto, setTourAberto] = useState(false)
 
   useEffect(() => {
@@ -112,11 +96,10 @@ export default function Home() {
     try {
       const cliente = await buscarDadosCliente(cpf)
       const completo = cliente.client_complete_name?.trim() ?? ''
-      const primeiroNome = completo.split(' ')[0]
-      if (primeiroNome) {
-        setNomeExibido(primeiroNome.charAt(0).toUpperCase() + primeiroNome.slice(1).toLowerCase())
+      if (completo) {
+        setNomeExibido(nomeParaExibir(completo).split(' ')[0])
         setNomeCompleto(completo)
-        if (cpf) lembrarConta(cpf, completo)
+        if (cpf) lembrarConta(cpf, nomeParaExibir(completo))
       }
     } catch {
       // Saudação fica com "Cliente": não bloqueia a Início.
@@ -165,16 +148,17 @@ export default function Home() {
       ? contratos.find((c) => c.id === contratoSelecionado.contractPk)?.status
       : undefined) ?? situacaoDosContratos(contratos)
 
+  const online = consultaSessao && consultaSessao.de === contratoSelecionado ? consultaSessao.online : undefined
+
   useEffect(() => {
     if (!contratoSelecionado) return
-    setOnline(undefined)
     let cancelado = false
     buscarSessaoAtualPorCpe(contratoSelecionado.cpePk)
       .then((sessao) => {
-        if (!cancelado) setOnline(sessao != null)
+        if (!cancelado) setConsultaSessao({ de: contratoSelecionado, online: sessao != null })
       })
       .catch(() => {
-        if (!cancelado) setOnline(null)
+        if (!cancelado) setConsultaSessao({ de: contratoSelecionado, online: null })
       })
     return () => {
       cancelado = true
@@ -198,7 +182,7 @@ export default function Home() {
 
   const plano = contratoSelecionado?.planoNome ?? planoSemConsumo
   const usoDoMes = contratoSelecionado ? totalBytes(contratoSelecionado) : 0
-  const nomeMes = new Date().toLocaleDateString('pt-BR', { month: 'long' })
+  const [nomeMes] = useState(() => new Date().toLocaleDateString('pt-BR', { month: 'long' }))
   const resumo =
     estado !== 'online'
       ? DESCRICAO[estado]
@@ -217,7 +201,7 @@ export default function Home() {
   }, [telaPronta, pediuGuia])
   const pagoEm = faturas ? ultimoPagamento(faturas) : null
 
-  async function aoClicarWhatsapp() {
+  function aoClicarWhatsapp() {
     abrirWhatsappSuporte(nomeCompleto, cpf)
   }
 
@@ -227,11 +211,10 @@ export default function Home() {
     contarBoletosAtrasados().then(setBoletosAtrasados)
   }
 
-  // "Fazer diagnóstico" vindo do Teste de velocidade.
   useEffect(() => {
     if (!pediuDiagnostico) return
     navigate('.', { replace: true, state: null })
-    abrirDiagnostico()
+    contarBoletosAtrasados().then(setBoletosAtrasados)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pediuDiagnostico])
 
@@ -255,7 +238,7 @@ export default function Home() {
             {foto ? <img src={foto} alt="" /> : nomeExibido.charAt(0).toUpperCase()}
           </button>
           <div className="home-cabecalho-textos">
-            <span className="home-saudacao">{saudacaoPorHorario(nomeExibido)}</span>
+            <span className="home-saudacao">Olá, {nomeExibido}</span>
             <span className="home-subtitulo">O que você precisa hoje?</span>
           </div>
         </header>
@@ -376,10 +359,10 @@ export default function Home() {
             fatura={boleto}
             variante="inicio"
             mostrarContrato={contratos.length > 1}
-            jaInformado={informados.has(boleto.invoice_pk) || boleto.obs_pk != null}
+            jaInformado={pagamento.jaInformado(boleto)}
             onVerBoletos={() => ir('/boletos', { filtro: estaVencida(boleto) ? 'atrasados' : 'aberto', contratoPk: boleto.contract_pk })}
             onQrCode={setQrCode}
-            onJaPaguei={() => setConfirmarJaPaguei(boleto)}
+            onJaPaguei={() => pagamento.pedir(boleto)}
           />
         ) : (
           pagoEm && (
@@ -389,7 +372,7 @@ export default function Home() {
               </span>
               <span className="home-em-dia-textos">
                 <strong>Tudo em dia</strong>
-                <span>Último pagamento em {formatarData(pagoEm)}</span>
+                <span>Último pagamento em {formatarDataBr(pagoEm)}</span>
               </span>
               <span className="home-em-dia-acao">
                 Ver recibos <MdKeyboardArrowRight size={18} aria-hidden="true" />
@@ -436,30 +419,7 @@ export default function Home() {
           />
         )}
 
-        <FolhaConfirmar
-          aberto={confirmarJaPaguei != null}
-          titulo="Informar pagamento"
-          texto="Confirma que já pagou este boleto? Isso libera sua conexão temporariamente enquanto o pagamento é processado."
-          icone={IcCheckCircle}
-          confirmar="Sim, já paguei"
-          onCancelar={() => setConfirmarJaPaguei(null)}
-          onConfirmar={async () => {
-            const f = confirmarJaPaguei
-            setConfirmarJaPaguei(null)
-            if (!f || f.contract_pk == null) return
-            try {
-              const r = await informarPagamento(f.invoice_pk, f.contract_pk)
-              if (r.success) {
-                setInformados((atual) => new Set(atual).add(f.invoice_pk))
-                toast('Pagamento informado! Sua conexão será liberada.', 'sucesso')
-              } else {
-                toast(r.message ?? 'Não foi possível informar o pagamento.')
-              }
-            } catch {
-              toast('Não foi possível informar o pagamento agora. Tente novamente.')
-            }
-          }}
-        />
+        {pagamento.dialogo}
 
         {checklistAberto && (
           <ChecklistConexao

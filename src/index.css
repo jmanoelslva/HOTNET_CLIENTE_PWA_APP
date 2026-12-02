@@ -62,7 +62,7 @@
   --cor-borda: #d5dae0;
   --cor-borda-suave: #e9edf1;
   --cor-borda-clara: #eef1f4;
-  /* Branco fixo — pra texto/ícone sobre um fundo de cor sólida (botão
+  /* Branco fixo — para texto/ícone sobre um fundo de cor sólida (botão
      gradiente, badge, cabeçalho). NUNCA redefinido no bloco escuro: o
      badge continua colorido lá, então o texto em cima precisa continuar
      branco, diferente de --cor-superficie (que vira escura). */
@@ -183,7 +183,7 @@
   --cor-superficie-alta: #26303a;
   --cor-superficie-media: #1e262c;
 
-  /* Alguns acentos de marca são escuros demais pra servir de TEXTO sobre
+  /* Alguns acentos de marca são escuros demais para servir de TEXTO sobre
      fundo já escuro (ex: botões com fundo translúcido da própria cor) —
      clareados só aqui; como ícone/badge com texto branco por cima eles
      já funcionavam bem, então isso não piora esse outro uso. */
@@ -215,6 +215,14 @@ body {
   -webkit-touch-callout: none;
 }
 
+/* Controles não herdam a fonte por padrão do navegador (Arial). */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 /* Campos de entrada de dados: seleção liberada. */
 input,
 textarea,
@@ -224,7 +232,7 @@ textarea,
   -webkit-touch-callout: default;
 }
 
-/* Reserva espaço pro conteúdo não ficar escondido atrás da barra de
+/* Reserva espaço para o conteúdo não ficar escondido atrás da barra de
    navegação fixa no rodapé, quando ela está presente na página. */
 body:has(.bottom-nav) {
   /* + 24px: o botão "Pagar" sobe acima da barra. */

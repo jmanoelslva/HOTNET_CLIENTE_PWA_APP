@@ -15,6 +15,8 @@
  *   uma vez por build, para nunca entrar em ciclo.
  */
 
+import { gravarArmazenado, lerArmazenado } from './armazenamento'
+
 let versaoNova = false
 let recarregando = false
 
@@ -22,6 +24,11 @@ function recarregar(): void {
   if (recarregando) return
   recarregando = true
   window.location.reload()
+}
+
+/** Service worker novo ativo: recarrega na próxima troca de tela ou volta ao app. */
+export function marcarVersaoNova(): void {
+  versaoNova = true
 }
 
 /** Chamado a cada troca de tela (App.tsx): aplica a versão nova, se houver. */
@@ -43,23 +50,6 @@ export type DecisaoVersao = 'em-dia' | 'limpar' | 'aguardar'
 export function decidirVersao(local: string, publicado: string | null, jaTentado: string | null): DecisaoVersao {
   if (!local || !publicado || local === publicado) return 'em-dia'
   return jaTentado === publicado ? 'aguardar' : 'limpar'
-}
-
-function lerSessao(chave: string): string | null {
-  try {
-    return sessionStorage.getItem(chave)
-  } catch {
-    return null
-  }
-}
-
-function gravarSessao(chave: string, valor: string | null): void {
-  try {
-    if (valor == null) sessionStorage.removeItem(chave)
-    else sessionStorage.setItem(chave, valor)
-  } catch {
-    /* sem sessionStorage: segue sem a trava */
-  }
 }
 
 async function limparEReabrir(): Promise<void> {
@@ -89,11 +79,11 @@ export async function verificarVersaoPublicada(): Promise<void> {
   } catch {
     return
   }
-  const decisao = decidirVersao(local, publicado, lerSessao(CHAVE_TENTATIVA))
+  const decisao = decidirVersao(local, publicado, lerArmazenado(CHAVE_TENTATIVA, true))
   if (decisao === 'em-dia') {
-    gravarSessao(CHAVE_TENTATIVA, null)
+    gravarArmazenado(CHAVE_TENTATIVA, null, true)
   } else if (decisao === 'limpar' && publicado) {
-    gravarSessao(CHAVE_TENTATIVA, publicado)
+    gravarArmazenado(CHAVE_TENTATIVA, publicado, true)
     await limparEReabrir()
   }
 }
@@ -110,7 +100,7 @@ export function iniciarAtualizacaoApp(): void {
   // Sem controlador = primeira instalação: o SW assumir não é versão nova.
   const jaTinhaVersao = !!navigator.serviceWorker.controller
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (jaTinhaVersao) versaoNova = true
+    if (jaTinhaVersao) marcarVersaoNova()
   })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return

@@ -44,7 +44,7 @@ const AJUDA: Record<string, AjudaCategoria> = {
   },
 }
 
-// Os assuntos mais comuns primeiro; categoria nova cadastrada vai pro fim.
+// Os assuntos mais comuns primeiro; categoria nova cadastrada vai para o fim.
 const ORDEM = [
   'suporte técnico',
   'financeiro e pagamentos',

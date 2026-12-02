@@ -4,7 +4,6 @@ import { IcCheckCircle, IcDescription, IcInbox, IcReceiptLong, IcTask } from '..
 import { useLocation, useNavigate } from 'react-router-dom'
 import CabecalhoTela from '../components/CabecalhoTela'
 import CartaoBoleto from '../components/CartaoBoleto'
-import FolhaConfirmar from '../components/FolhaConfirmar'
 import FolhaQrCode from '../components/FolhaQrCode'
 import { AbasPilula, BlocoBranco, LinhaItem, RotuloGrupo } from '../components/PadraoTelas'
 import Skeleton from '../components/Skeleton'
@@ -13,12 +12,13 @@ import PullToRefresh from '../components/PullToRefresh'
 import { useToast } from '../components/Toast/useToast'
 import ReciboModal from '../components/ReciboModal'
 import { useSessao } from '../auth/useSessao'
+import { useInformarPagamento } from '../hooks/useInformarPagamento'
 import { abrirEImprimir } from '../utils/impressao'
-import { abaDoPagamento, estaVencida, formatarDataBr, formatarMoeda, textoVencimento, valorAtual } from '../utils/faturas'
+import { abaDoPagamento, estaVencida, formatarMoeda, textoVencimento, ultimoPagamento, valorAtual, valorPago } from '../utils/faturas'
+import { formatarDataBr } from '../utils/formatacao'
 import {
   ApiError,
   SessaoExpiradaError,
-  informarPagamento,
   listarBoletos,
   urlImpressaoBoleto,
   type FaturaDto,
@@ -52,9 +52,8 @@ export default function Boletos() {
 
   const [qrCodeAberto, setQrCodeAberto] = useState<string | null>(null)
   const [abertaPk, setAbertaPk] = useState<number | null>(null)
-  const [confirmando, setConfirmando] = useState<FaturaDto | null>(null)
   const [reciboAberto, setReciboAberto] = useState<FaturaDto | null>(null)
-  const [informados, setInformados] = useState<Set<number>>(new Set())
+  const pagamento = useInformarPagamento()
   // Botão Pagar: a aba sai das faturas, então só é escolhida depois que elas chegam; cada
   // toque (location.key novo, mesmo com a tela já aberta) escolhe de novo, uma vez.
   const pedidoPagar = estadoNavegacao?.pagar ? location.key : null
@@ -129,16 +128,8 @@ export default function Boletos() {
     }
   }, [porContrato, filtroStatus])
 
-  // Último pagamento do contrato filtrado ("yyyy-MM-dd…" ordena como texto), para "Tudo em dia".
-  const ultimoPagamento = useMemo(
-    () =>
-      porContrato
-        .map((f) => f.invoice_date_credit)
-        .filter((d): d is string => !!d)
-        .sort()
-        .at(-1) ?? null,
-    [porContrato],
-  )
+  // Último pagamento do contrato filtrado, para "Tudo em dia".
+  const pagoEm = useMemo(() => ultimoPagamento(porContrato), [porContrato])
 
   // Só a aba Pago é limitada ("Ver mais"): em Atrasado, cortar escondia os vencidos mais antigos.
   const faturasExibidas =
@@ -147,23 +138,6 @@ export default function Boletos() {
   function trocarStatus(status: FiltroStatus) {
     setFiltroStatus(status)
     setMostrarTodosPagos(false)
-  }
-
-  async function confirmarInformarPagamento() {
-    const fatura = confirmando
-    if (!fatura || fatura.contract_pk == null) return
-    setConfirmando(null)
-    try {
-      const resposta = await informarPagamento(fatura.invoice_pk, fatura.contract_pk)
-      if (resposta.success) {
-        setInformados((atual) => new Set(atual).add(fatura.invoice_pk))
-        toast('Pagamento informado com sucesso! Sua conexão será liberada.', 'sucesso')
-      } else {
-        toast(resposta.message ?? 'Erro ao informar pagamento.')
-      }
-    } catch {
-      toast('Não foi possível informar o pagamento agora. Tente novamente.')
-    }
   }
 
   return (
@@ -241,7 +215,7 @@ export default function Boletos() {
             <EstadoVazio
               icone={IcInbox}
               titulo="Nenhum boleto a vencer"
-              subtitulo="Há boleto atrasado. Ele está na aba Atrasados."
+              subtitulo="Há boleto atrasado. Ele está na aba Atrasado."
               acao={{ rotulo: 'Ver atrasados', onClick: () => trocarStatus('atrasados') }}
             />
           ) : (
@@ -249,7 +223,7 @@ export default function Boletos() {
               icone={IcCheckCircle}
               tom="sucesso"
               titulo="Tudo em dia"
-              subtitulo={ultimoPagamento ? `Último pagamento em ${formatarDataBr(ultimoPagamento)}.` : 'Nenhum boleto para pagar agora.'}
+              subtitulo={pagoEm ? `Último pagamento em ${formatarDataBr(pagoEm)}.` : 'Nenhum boleto para pagar agora.'}
               acao={contagens.pagos > 0 ? { rotulo: 'Ver recibos', onClick: () => trocarStatus('pagos') } : undefined}
             />
           )
@@ -268,10 +242,10 @@ export default function Boletos() {
             key={fatura.invoice_pk}
             fatura={fatura}
             variante="boletos"
-            jaInformado={informados.has(fatura.invoice_pk) || fatura.obs_pk != null}
+            jaInformado={pagamento.jaInformado(fatura)}
             onVerContrato={() => navigate('/contratos', { state: { contratoPk: fatura.contract_pk }, viewTransition: true })}
             onQrCode={setQrCodeAberto}
-            onJaPaguei={() => setConfirmando(fatura)}
+            onJaPaguei={() => pagamento.pedir(fatura)}
             onImprimir={() =>
               abrirEImprimir(urlImpressaoBoleto(fatura.invoice_pk), () => toast('Não foi possível abrir o boleto agora. Tente novamente.'))
             }
@@ -313,7 +287,7 @@ export default function Boletos() {
               <div key={fatura.invoice_pk} className={`fatura-paga ${i > 0 ? 'com-divisoria' : ''}`}>
                 <span className="fatura-paga-textos">
                   <span className="fatura-paga-topo">
-                    <strong>{formatarMoeda(Number.parseFloat((fatura.invoice_amount_paid || fatura.invoice_amount_document || '0').replace(',', '.')) || 0)}</strong>
+                    <strong>{formatarMoeda(valorPago(fatura))}</strong>
                     <span className="fatura-paga-selo">Pago</span>
                   </span>
                   <span className="fatura-paga-data">Pago em {formatarDataBr(fatura.invoice_date_credit)}</span>
@@ -342,15 +316,7 @@ export default function Boletos() {
 
       {qrCodeAberto && <FolhaQrCode imagem={qrCodeAberto} onFechar={() => setQrCodeAberto(null)} />}
 
-      <FolhaConfirmar
-        aberto={confirmando != null}
-        titulo="Informar pagamento"
-        texto="Confirma que já pagou este boleto? Isso libera sua conexão temporariamente enquanto o pagamento é processado."
-        icone={IcCheckCircle}
-        confirmar="Sim, já paguei"
-        onCancelar={() => setConfirmando(null)}
-        onConfirmar={confirmarInformarPagamento}
-      />
+      {pagamento.dialogo}
     </div>
     </PullToRefresh>
   )

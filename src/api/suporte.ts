@@ -55,7 +55,7 @@ export async function buscarCategorias(): Promise<CategoriaDto[]> {
 }
 
 /**
- * Resolve o client_pk do cliente logado (obrigatório pra abrir chamado):
+ * Resolve o client_pk do cliente logado (obrigatório para abrir chamado):
  * tenta cadastre/info primeiro (mesma ordem do app Android), com
  * client/list por CPF como fallback.
  */
@@ -68,7 +68,7 @@ async function buscarClientePk(cpf: string | null): Promise<number | null> {
       if (resposta.client_pk) return resposta.client_pk
     }
   } catch {
-    // segue pro fallback
+    // segue para o fallback
   }
 
   if (!cpf) return null
@@ -142,8 +142,8 @@ export async function buscarOperacoes(ticketPk: number): Promise<OperacaoChamado
 
 /**
  * Remove de "pendentes" (mensagens otimistas, ver DetalheChamado.tsx) as
- * que já foram confirmadas em "dados" — casamento 1-pra-1 por texto (a
- * pendente não tem opPk real, só o texto pra comparar). Cada operação
+ * que já foram confirmadas em "dados" — casamento 1-para-1 por texto (a
+ * pendente não tem opPk real, só o texto para comparar). Cada operação
  * confirmada do cliente "consome" no máximo uma pendente com o mesmo
  * texto: um "some()" simples removeria TODAS as pendentes com aquele
  * texto de uma vez, mesmo com só uma confirmação — bug real quando o

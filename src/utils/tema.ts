@@ -1,3 +1,5 @@
+import { gravarArmazenado, lerArmazenado } from './armazenamento'
+
 export type Tema = 'light' | 'dark'
 
 const CHAVE_TEMA = 'hotnet-tema'
@@ -8,7 +10,7 @@ function temaDoSistema(): Tema {
 
 /** Tema efetivo agora: a escolha manual salva, ou o do sistema se o cliente nunca escolheu. */
 export function temaAtual(): Tema {
-  const salvo = localStorage.getItem(CHAVE_TEMA)
+  const salvo = lerArmazenado(CHAVE_TEMA)
   return salvo === 'light' || salvo === 'dark' ? salvo : temaDoSistema()
 }
 
@@ -37,7 +39,7 @@ export function atualizarCorDasBarras(): void {
 
 /** Escolha manual do cliente — fica salva e passa a ignorar o sistema. */
 export function definirTema(tema: Tema): void {
-  localStorage.setItem(CHAVE_TEMA, tema)
+  gravarArmazenado(CHAVE_TEMA, tema)
   aplicar(tema)
 }
 
@@ -45,13 +47,13 @@ export function definirTema(tema: Tema): void {
 export type ModoTema = 'sistema' | Tema
 
 export function modoTemaAtual(): ModoTema {
-  const salvo = localStorage.getItem(CHAVE_TEMA)
+  const salvo = lerArmazenado(CHAVE_TEMA)
   return salvo === 'light' || salvo === 'dark' ? salvo : 'sistema'
 }
 
 export function definirModoTema(modo: ModoTema): void {
   if (modo === 'sistema') {
-    localStorage.removeItem(CHAVE_TEMA)
+    gravarArmazenado(CHAVE_TEMA, null)
     aplicar(temaDoSistema())
   } else {
     definirTema(modo)
@@ -62,11 +64,11 @@ export function definirModoTema(modo: ModoTema): void {
  * Aplica o tema assim que o app carrega e mantém sincronizado com o
  * sistema operacional enquanto o cliente não tiver escolhido nada
  * manualmente (ver definirTema) — chamado uma vez em main.tsx, antes do
- * primeiro render, pra não piscar no tema errado.
+ * primeiro render, para não piscar no tema errado.
  */
 export function iniciarTema(): void {
   aplicar(temaAtual())
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    if (!localStorage.getItem(CHAVE_TEMA)) aplicar(temaDoSistema())
+    if (!lerArmazenado(CHAVE_TEMA)) aplicar(temaDoSistema())
   })
 }

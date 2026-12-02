@@ -14,7 +14,7 @@ function op(parcial: Partial<OperacaoChamado>): OperacaoChamado {
   }
 }
 
-// Regressão: DetalheChamado.tsx usava dados.some(...) pra decidir se
+// Regressão: DetalheChamado.tsx usava dados.some(...) para decidir se
 // descartava uma pendente — isso removia TODAS as pendentes com o mesmo
 // texto de uma vez, mesmo quando só uma foi confirmada pelo servidor.
 describe('descartarPendentesConfirmadas', () => {

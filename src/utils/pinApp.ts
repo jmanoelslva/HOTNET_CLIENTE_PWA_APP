@@ -5,29 +5,13 @@
  * fora dele; 5 erros seguidos encerram a sessão.
  */
 
+import { gravarArmazenado as gravar, lerArmazenado as ler } from './armazenamento'
+
 const MINUTOS_FORA = 5
 export const TENTATIVAS_MAXIMAS = 5
 
 function chave(documento: string) {
   return `hotnet-pin-${documento}`
-}
-
-function ler(k: string, sessao = false): string | null {
-  try {
-    return (sessao ? sessionStorage : localStorage).getItem(k)
-  } catch {
-    return null
-  }
-}
-
-function gravar(k: string, valor: string | null, sessao = false): void {
-  try {
-    const armazenamento = sessao ? sessionStorage : localStorage
-    if (valor == null) armazenamento.removeItem(k)
-    else armazenamento.setItem(k, valor)
-  } catch {
-    // Sem armazenamento: o PIN não fica salvo.
-  }
 }
 
 export function pinValido(pin: string): boolean {

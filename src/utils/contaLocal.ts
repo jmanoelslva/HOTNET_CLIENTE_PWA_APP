@@ -7,6 +7,8 @@
  * o portal funciona igual, só sem lembrar.
  */
 
+import { gravarArmazenado as gravar, lerArmazenado as ler } from './armazenamento'
+
 export interface ContaSalva {
   documento: string
   nome: string | null
@@ -14,23 +16,6 @@ export interface ContaSalva {
 
 const CHAVE_CONTAS = 'hotnet-contas'
 const LIMITE_CONTAS = 5
-
-function ler(chave: string): string | null {
-  try {
-    return localStorage.getItem(chave)
-  } catch {
-    return null
-  }
-}
-
-function gravar(chave: string, valor: string | null): void {
-  try {
-    if (valor == null) localStorage.removeItem(chave)
-    else localStorage.setItem(chave, valor)
-  } catch {
-    // Armazenamento indisponível: segue sem lembrar.
-  }
-}
 
 export function contasSalvas(): ContaSalva[] {
   try {

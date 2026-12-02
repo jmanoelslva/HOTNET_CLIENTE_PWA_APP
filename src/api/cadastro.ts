@@ -1,3 +1,4 @@
+import { emCache } from '../utils/cacheSessao'
 import { ApiError, buscarCadastroInfo, buscarCadastroEnderecos, buscarClientePorCpf, type ClientDto, type EnderecoDto } from './client'
 
 export interface Endereco {
@@ -31,14 +32,18 @@ function paraEndereco(dto: EnderecoDto): Endereco {
 /**
  * Busca os dados cadastrais do cliente logado.
  *
- * Ordem de tentativas (da mais confiável pra mais "gambiarra"), mesmo
+ * Ordem de tentativas (da mais confiável para mais "gambiarra"), mesmo
  * critério do CadastroRepository do app Android:
  * 1) controllrctl/cadastre/info — rota usada pelo app oficial do
- *    Controllr pro cliente ver os PRÓPRIOS dados.
+ *    Controllr para o cliente ver os PRÓPRIOS dados.
  * 2) controllrctl/client/list — endpoint documentado, mas aparentemente
  *    administrativo; usado como segunda tentativa, filtrando por CPF.
  */
-export async function buscarDadosCliente(cpf: string | null): Promise<ClientDto> {
+export function buscarDadosCliente(cpf: string | null): Promise<ClientDto> {
+  return emCache(`cliente:${cpf ?? ''}`, () => carregarDadosCliente(cpf))
+}
+
+async function carregarDadosCliente(cpf: string | null): Promise<ClientDto> {
   try {
     const resposta = await buscarCadastroInfo()
     if (resposta.success !== false) {
@@ -49,7 +54,7 @@ export async function buscarDadosCliente(cpf: string | null): Promise<ClientDto>
       }
     }
   } catch {
-    // segue pra próxima tentativa
+    // segue para próxima tentativa
   }
 
   if (cpf) {
@@ -65,7 +70,7 @@ export async function buscarDadosCliente(cpf: string | null): Promise<ClientDto>
   throw new ApiError('Não foi possível carregar seus dados cadastrais.')
 }
 
-/** Busca TODOS os endereços cadastrados pro cliente logado. */
+/** Busca TODOS os endereços cadastrados para o cliente logado. */
 export async function buscarEnderecos(): Promise<Endereco[]> {
   try {
     const resposta = await buscarCadastroEnderecos()
@@ -81,7 +86,7 @@ export async function buscarEnderecos(): Promise<Endereco[]> {
 /**
  * Telefones/e-mails vêm no formato "Rótulo#-#valor", às vezes múltiplos
  * separados por vírgula (ex: "Celular#-#4898373602,Comercial#-#...").
- * Convertemos pra "Rótulo: valor", um por linha.
+ * Convertemos para "Rótulo: valor", um por linha.
  */
 export function formatarContatos(raw: string | null | undefined): string | null {
   if (!raw?.trim()) return null
@@ -93,7 +98,7 @@ export function formatarContatos(raw: string | null | undefined): string | null 
   return linhas.length > 0 ? linhas.join('\n') : null
 }
 
-/** CPF tem 11 dígitos, CNPJ tem 14 — usado pra saber o rótulo certo. */
+/** CPF tem 11 dígitos, CNPJ tem 14 — usado para saber o rótulo certo. */
 export function tipoCadastro(doc: string | null | undefined): string | null {
   const digitos = doc?.replace(/\D/g, '') ?? ''
   if (digitos.length === 14) return 'Pessoa Jurídica'
@@ -101,9 +106,3 @@ export function tipoCadastro(doc: string | null | undefined): string | null {
   return null
 }
 
-export function rotuloDocumento(doc: string | null | undefined): string {
-  const digitos = doc?.replace(/\D/g, '') ?? ''
-  if (digitos.length === 14) return 'CNPJ'
-  if (digitos.length === 11) return 'CPF'
-  return 'CPF/CNPJ'
-}

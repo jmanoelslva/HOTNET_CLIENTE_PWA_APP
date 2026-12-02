@@ -8,12 +8,12 @@ interface Props {
 }
 
 /**
- * Passo a passo manual de instalação pro iOS — Safari nunca dispara
+ * Passo a passo manual de instalação para o iOS — Safari nunca dispara
  * beforeinstallprompt (ver usePwaInstall.ts), então esse modal é o único
  * jeito de guiar o cliente lá. Compartilhado entre a tela de Login (abre
  * sozinho na primeira visita em iOS, ver Login.tsx) e o menu do avatar
  * em Home — um modal em vez de toast porque a instalação exige sair do
- * app pra ir até o Safari, então a instrução precisa ficar na tela até o
+ * app para ir até o Safari, então a instrução precisa ficar na tela até o
  * cliente fechar, não sumir sozinha em poucos segundos.
  */
 export default function ModalInstalarIos({ aberto, onFechar }: Props) {

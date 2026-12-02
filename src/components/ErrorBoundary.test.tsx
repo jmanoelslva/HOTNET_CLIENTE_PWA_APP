@@ -8,7 +8,7 @@ function Bomba(): never {
 
 describe('ErrorBoundary', () => {
   // React (e o próprio componentDidCatch) loga o erro no console mesmo
-  // capturado — silencia aqui só pra não poluir a saída do teste.
+  // capturado — silencia aqui só para não poluir a saída do teste.
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })

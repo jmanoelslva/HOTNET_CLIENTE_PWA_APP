@@ -1,5 +1,6 @@
 import { MdRefresh } from 'react-icons/md'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { limparCacheSessao } from '../utils/cacheSessao'
 import './PullToRefresh.css'
 
 const LIMITE_ACIONAR_PX = 64
@@ -11,15 +12,15 @@ interface Props {
 }
 
 /**
- * Puxar a tela pra baixo com a rolagem já no topo dispara uma atualização
+ * Puxar a tela para baixo com a rolagem já no topo dispara uma atualização
  * — mesmo gesto nativo de app de lista (e-mail, redes sociais). Feito na
  * mão (sem lib): só reage quando o toque começa com a página no topo
  * (window.scrollY 0), senão deixa a rolagem normal acontecer sem
  * interferir. Usa listener nativo (não onTouchMove do React) porque
- * precisa de preventDefault() durante o arrasto pra suprimir o
+ * precisa de preventDefault() durante o arrasto para suprimir o
  * "elastic bounce" nativo do navegador enquanto mostra o indicador
  * próprio — e isso só funciona com passive:false, que o React não
- * oferece direto pra eventos de toque.
+ * oferece direto para eventos de toque.
  */
 export default function PullToRefresh({ aoAtualizar, children }: Props) {
   const [distancia, setDistancia] = useState(0)
@@ -28,11 +29,11 @@ export default function PullToRefresh({ aoAtualizar, children }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const inicioYRef = useRef<number | null>(null)
   const atualizandoRef = useRef(false)
-  // Ref pra sempre chamar a versão mais recente de aoAtualizar sem
+  // Ref para sempre chamar a versão mais recente de aoAtualizar sem
   // precisar recriar os listeners de toque a cada render — Boletos.tsx/
   // Suporte.tsx passam a função "carregar" sem useCallback, então ela
   // muda de referência toda vez que a tela re-renderiza. Atualizado num
-  // efeito (não durante o render) pra não mexer em ref fora do ciclo
+  // efeito (não durante o render) para não mexer em ref fora do ciclo
   // permitido pelo React.
   const aoAtualizarRef = useRef(aoAtualizar)
   useEffect(() => {
@@ -85,20 +86,13 @@ export default function PullToRefresh({ aoAtualizar, children }: Props) {
         if (atual < LIMITE_ACIONAR_PX) return 0
         atualizandoRef.current = true
         setAtualizando(true)
-        // Aproveita o gesto de puxar-pra-atualizar (presente em quase
-        // toda tela autenticada) pra também checar se existe uma versão
-        // nova do app — complementa a checagem automática ao voltar a
-        // primeiro plano (StatusBanners.tsx, ver README "Critério de
-        // checagem por versão nova"): aqui é o cliente pedindo uma
-        // atualização explicitamente, então vale ignorar o mesmo limite
-        // de ~24h do navegador. Roda em paralelo, sem bloquear nem
-        // depender do resultado da atualização de dados da própria tela
-        // — "silenciosa": se achar versão nova, quem avisa é a faixa de
-        // "Nova versão disponível" (StatusBanners), não este componente.
+        // Também confere versão nova do app, em paralelo (aplicada na troca de tela).
         navigator.serviceWorker
           ?.getRegistration()
           .then((registration) => registration?.update())
           .catch(() => {})
+        // Puxar para atualizar sempre busca no servidor.
+        limparCacheSessao()
         aoAtualizarRef.current().finally(() => {
           atualizandoRef.current = false
           setAtualizando(false)

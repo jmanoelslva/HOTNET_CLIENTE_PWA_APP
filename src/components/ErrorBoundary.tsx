@@ -11,7 +11,7 @@ interface State {
 
 /**
  * Rede de segurança contra erro de render não tratado em qualquer tela —
- * sem isso, uma exceção em qualquer componente derruba o app inteiro pra
+ * sem isso, uma exceção em qualquer componente derruba o app inteiro para
  * tela branca (React só evita isso com um error boundary de verdade, que
  * só existe como componente de classe: getDerivedStateFromError/
  * componentDidCatch não têm equivalente em hook).

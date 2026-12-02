@@ -5,6 +5,7 @@ import {
   listarItensContrato,
   type ContratoDto,
 } from './client'
+import { emCache } from '../utils/cacheSessao'
 
 export interface ItemServico {
   nome: string
@@ -70,7 +71,11 @@ async function itensSeguro(contractPk: number): Promise<ItemServico[]> {
  * contrato sem detalhes disponíveis (contract_client_show=false no
  * servidor) é excluído da lista — mesmo critério do app Android.
  */
-export async function buscarContratos(): Promise<Contrato[]> {
+export function buscarContratos(): Promise<Contrato[]> {
+  return emCache('contratos', carregarContratos)
+}
+
+async function carregarContratos(): Promise<Contrato[]> {
   const respostaFaturas = await listarBoletos({ limit: 300 })
   if (!respostaFaturas.success) {
     throw new ApiError(respostaFaturas.message ?? 'Erro ao buscar contratos.')
@@ -85,10 +90,8 @@ export async function buscarContratos(): Promise<Contrato[]> {
 
   const contratos = await Promise.all(
     [...basicos.entries()].map(async ([pk, numeroBasico]): Promise<Contrato | null> => {
-      const detalhes = await detalhesSeguro(pk)
+      const [detalhes, itens] = await Promise.all([detalhesSeguro(pk), itensSeguro(pk)])
       if (!detalhes) return null
-
-      const itens = await itensSeguro(pk)
       const plano = itens.find((item) => !item.ehEquipamento)?.nome ?? null
 
       return {

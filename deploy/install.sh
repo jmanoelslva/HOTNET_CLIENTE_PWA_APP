@@ -2,16 +2,14 @@
 #
 # Instalador do portal HOTNET Web (cliente) num servidor Debian limpo (ou já
 # com outros sites rodando): clona o projeto, builda, instala/configura
-# Apache OU Nginx com reverse proxy pro backend Controllr/BRbyte e emite um
+# Apache OU Nginx com reverse proxy para o backend Controllr/BRbyte e emite um
 # certificado Let's Encrypt com renovação automática.
 #
 # Uso:
 #   sudo bash install.sh
 #
-# Reaproveita a mesma lógica de proxy/cookie documentada no README.md
-# ("Reverse proxy em produção") e os vhosts de exemplo desta pasta
-# (nginx.conf.example / apache-vhost.conf.example) como template — só o
-# domínio do cliente é perguntado; o backend real (controllr.hotnet.net.br) fica fixo.
+# Usa os vhosts de exemplo desta pasta como template; só o domínio do portal é perguntado.
+# Rodar de novo atualiza o portal (git pull, build, republica) sem derrubar o site.
 
 set -euo pipefail
 
@@ -22,9 +20,7 @@ REPO_URL="https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP.git"
 BACKEND_DOMAIN="controllr.hotnet.net.br"
 INSTALL_DIR="/opt/hotnet-web"
 ACME_WEBROOT="/var/www/certbot-acme"
-# jsdom (devDependency, só usado por "npm test" — nunca em produção) exige
-# Node 22.22.2+/24.15+/26+; Node 24 é a LTS "Active" atual e evita o aviso
-# EBADENGINE do "npm ci" no passo de build abaixo.
+# Node 24 LTS: o jsdom (devDependency) exige 22.22.2+ e o npm ci avisaria EBADENGINE.
 NODE_MAJOR="24"
 
 # --------------------------------------------------------------------------
@@ -51,9 +47,9 @@ cat <<'BANNER'
  Este script vai, nesta ordem:
    1. Instalar dependências (Node.js, git, rsync, Apache ou Nginx, certbot)
    2. Clonar/atualizar o projeto e gerar o build de produção
-   3. Publicar o build e configurar o servidor web com reverse proxy pro
+   3. Publicar o build e configurar o servidor web com reverse proxy para o
       backend Controllr/BRbyte (controllr.hotnet.net.br)
-   4. Emitir um certificado Let's Encrypt pro domínio informado e ativar
+   4. Emitir um certificado Let's Encrypt para o domínio informado e ativar
       a renovação automática
 
  Não mexe em sites/vhosts já existentes no servidor — só adiciona os
@@ -69,7 +65,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 if ! command -v apt-get >/dev/null 2>&1; then
-  err "Este instalador é só pra Debian/Ubuntu (precisa de apt-get)."
+  err "Este instalador é só para Debian/Ubuntu (precisa de apt-get)."
 fi
 
 # --------------------------------------------------------------------------
@@ -142,7 +138,7 @@ while [ -z "$WEBSERVER" ]; do
   fi
 done
 
-read -rp "E-mail pra avisos do Let's Encrypt (opcional, Enter pra pular): " EMAIL
+read -rp "E-mail para avisos do Let's Encrypt (opcional, Enter para pular): " EMAIL
 
 if getent hosts "$DOMINIO" >/dev/null 2>&1; then
   ok "$DOMINIO resolve no DNS."
@@ -168,7 +164,8 @@ echo
 # 4. Dependências base
 # --------------------------------------------------------------------------
 info "Atualizando lista de pacotes..."
-apt-get update -y
+# Falha transitória de um repositório não deve impedir a atualização do portal.
+apt-get update -y || warn "apt-get update falhou; seguindo com a lista de pacotes atual."
 
 info "Instalando dependências base (curl, git, rsync, certbot)..."
 apt-get install -y curl git rsync ca-certificates gnupg certbot
@@ -178,13 +175,7 @@ apt-get install -y curl git rsync ca-certificates gnupg certbot
 # --------------------------------------------------------------------------
 if [ -d "$INSTALL_DIR/.git" ]; then
   info "Projeto já clonado em $INSTALL_DIR, atualizando..."
-  # Descarta qualquer modificação local em arquivo rastreado antes de
-  # atualizar — esta pasta é só um artefato de deploy, nunca editada à mão.
-  # "npm install" já rodou aqui antes e pode ter deixado o package-lock.json
-  # localmente diferente do commitado (o lockfile foi gerado numa máquina
-  # Windows; "npm install" no servidor Linux resolve os binários nativos
-  # pra Linux e reescreve o arquivo) — sem isso, "pull --ff-only" falha
-  # exigindo intervenção manual toda vez que isso acontecer de novo.
+  # Pasta só de deploy: descarta alterações locais (ex.: package-lock.json reescrito) para o pull não falhar.
   if [ -n "$(git -C "$INSTALL_DIR" status --porcelain)" ]; then
     warn "Descartando alterações locais em $INSTALL_DIR (artefato de deploy, não deveria ter edição manual)..."
     git -C "$INSTALL_DIR" checkout -- .
@@ -196,16 +187,13 @@ else
 fi
 
 # --------------------------------------------------------------------------
-# 6. Node.js (só é usado aqui pra buildar — nada de Node roda em produção)
+# 6. Node.js (só para o build; nada de Node roda em produção)
 # --------------------------------------------------------------------------
 instalar_node() {
   if command -v node >/dev/null 2>&1; then
     local major
     major="$(node -v | sed -E 's/^v([0-9]+).*/\1/')"
-    # >=22 (não >=18) pra bater com o mínimo que o jsdom exige — ver
-    # comentário em NODE_MAJOR acima. Se o servidor já tiver uma versão
-    # antiga (ex: de uma instalação anterior deste mesmo script), cai pro
-    # "else" abaixo e troca pela NODE_MAJOR atual via NodeSource.
+    # Mínimo do jsdom; versão mais antiga é trocada pela NODE_MAJOR.
     if [ "$major" -ge 22 ] 2>/dev/null; then
       ok "Node.js $(node -v) já instalado."
       return
@@ -221,9 +209,7 @@ instalar_node
 # 7. Build
 # --------------------------------------------------------------------------
 info "Instalando dependências do projeto e gerando build de produção..."
-# "npm ci" (não "npm install") instala exatamente o que está no
-# package-lock.json commitado e nunca reescreve o arquivo — é o que evita
-# o problema acima se repetir numa próxima atualização.
+# npm ci: instala o lockfile como está, sem reescrevê-lo.
 ( cd "$INSTALL_DIR" && npm ci && npm run build )
 ok "Build gerado em $INSTALL_DIR/dist"
 
@@ -251,7 +237,7 @@ fi
 systemctl enable --now "$SERVICE" >/dev/null
 
 # --------------------------------------------------------------------------
-# 9. Publica o build (site estático — nenhum processo Node roda em produção)
+# 9. Publica o build (site estático)
 # --------------------------------------------------------------------------
 info "Publicando o build em $PUBLISH_DIR..."
 mkdir -p "$PUBLISH_DIR"
@@ -259,8 +245,7 @@ rsync -a --delete "$INSTALL_DIR/dist/" "$PUBLISH_DIR/"
 chown -R www-data:www-data "$WWW_ROOT"
 
 # --------------------------------------------------------------------------
-# 10. Vhost provisório (só a porta 80, só pro desafio ACME do Let's Encrypt)
-#     — não mexe em nenhum site já existente, só adiciona o deste domínio.
+# 10. Vhost provisório (porta 80, só para o desafio ACME na primeira instalação)
 # --------------------------------------------------------------------------
 mkdir -p "$ACME_WEBROOT"
 
@@ -300,18 +285,21 @@ EOF
   systemctl reload apache2
 }
 
-info "Preparando vhost provisório na porta 80 (necessário pra validar o domínio com o Let's Encrypt)..."
-if [ "$WEBSERVER" = "nginx" ]; then publicar_bootstrap_nginx; else publicar_bootstrap_apache; fi
+# Com certificado já emitido (atualização), o vhost do portal fica no ar: sem provisório.
+if [ -f "/etc/letsencrypt/live/$DOMINIO/fullchain.pem" ]; then
+  ok "Certificado já existe: vhost provisório desnecessário."
+else
+  info "Preparando vhost provisório na porta 80 (necessário para validar o domínio com o Let's Encrypt)..."
+  if [ "$WEBSERVER" = "nginx" ]; then publicar_bootstrap_nginx; else publicar_bootstrap_apache; fi
+fi
 
 # --------------------------------------------------------------------------
-# 11. Certificado Let's Encrypt (certbot só emite — o vhost final é o
-#     nosso, feito a partir do exemplo em deploy/, não o que o certbot
-#     geraria sozinho com --nginx/--apache).
+# 11. Certificado Let's Encrypt (certbot só emite; o vhost é o do exemplo em deploy/)
 # --------------------------------------------------------------------------
 if [ -f "/etc/letsencrypt/live/$DOMINIO/fullchain.pem" ]; then
-  ok "Já existe certificado Let's Encrypt pra $DOMINIO, pulando emissão."
+  ok "Já existe certificado Let's Encrypt para $DOMINIO, pulando emissão."
 else
-  info "Emitindo certificado Let's Encrypt pra $DOMINIO..."
+  info "Emitindo certificado Let's Encrypt para $DOMINIO..."
   certbot_args=(certonly --webroot -w "$ACME_WEBROOT" -d "$DOMINIO"
     --non-interactive --agree-tos --deploy-hook "systemctl reload $SERVICE")
   if [ -n "$EMAIL" ]; then
@@ -326,8 +314,7 @@ fi
 systemctl enable --now certbot.timer >/dev/null 2>&1 || true
 
 # --------------------------------------------------------------------------
-# 12. Vhost final — a partir do exemplo em deploy/, com o domínio e o
-#     caminho do build substituídos.
+# 12. Vhost final: exemplo de deploy/ com domínio e caminho do build substituídos
 # --------------------------------------------------------------------------
 publicar_final_nginx() {
   sed \
@@ -347,7 +334,7 @@ publicar_final_apache() {
   systemctl reload apache2
 }
 
-info "Publicando o vhost definitivo (HTTPS + reverse proxy pro backend)..."
+info "Publicando o vhost definitivo (HTTPS + reverse proxy para o backend)..."
 if [ "$WEBSERVER" = "nginx" ]; then publicar_final_nginx; else publicar_final_apache; fi
 
 # --------------------------------------------------------------------------
@@ -363,7 +350,7 @@ cat <<RESUMO
   Servidor web:  $WEBSERVER
   Certificado:   renovação automática via certbot.timer
 
-  Pra atualizar o portal depois (novo build + republicar), rode este
+  Para atualizar o portal depois (novo build + republicar), rode este
   mesmo script de novo — ele detecta o que já está feito e só refaz o
   que mudou (git pull, npm ci, npm run build, republica o dist/).
 

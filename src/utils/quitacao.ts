@@ -1,5 +1,6 @@
 import type { FaturaDto } from '../api/client'
-import { dataIsoParaBr, mascararDocumento, paraCentavos } from './recibo'
+import { paraCentavos } from './recibo'
+import { formatarDataBr, mascararDocumento } from './formatacao'
 
 /**
  * Declaração anual de quitação (Lei 12.007/2009), mesma regra do app Android
@@ -85,8 +86,8 @@ export function montarDadosQuitacao(ano: AnoQuitacao, clienteNome: string | null
     .sort((a, b) => (a.invoice_date_due ?? '').localeCompare(b.invoice_date_due ?? ''))
     .map((f) => ({
       numero: String(f.invoice_pk).padStart(8, '0'),
-      vencimento: dataIsoParaBr(f.invoice_date_due ?? ''),
-      pagamento: dataIsoParaBr(f.invoice_date_credit ?? ''),
+      vencimento: formatarDataBr(f.invoice_date_due ?? ''),
+      pagamento: formatarDataBr(f.invoice_date_credit ?? ''),
       pagoCentavos: pagoCentavos(f),
     }))
   return {

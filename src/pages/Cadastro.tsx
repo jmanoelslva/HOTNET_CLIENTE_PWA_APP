@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { MdEmail, MdPhone, MdVisibility, MdVisibilityOff } from 'react-icons/md'
 import { IcContentCopy, IcLocationOn, IcWhatsapp } from '../components/IconesApp'
 import { useSessao } from '../auth/useSessao'
-import { buscarDadosCliente, buscarEnderecos, rotuloDocumento, type Endereco } from '../api/cadastro'
+import { buscarDadosCliente, buscarEnderecos, type Endereco } from '../api/cadastro'
 import type { ClientDto } from '../api/client'
 import CabecalhoTela from '../components/CabecalhoTela'
 import PullToRefresh from '../components/PullToRefresh'
@@ -10,17 +10,11 @@ import Skeleton from '../components/Skeleton'
 import { BlocoBranco, LinhaItem, RotuloGrupo } from '../components/PadraoTelas'
 import { useToast } from '../components/Toast/useToast'
 import { mostrarAvisoCopiado } from '../utils/avisoCopiado'
-import { mascararDocumento } from '../utils/recibo'
+import { formatarDataBr, formatarDocumento, mascararDocumento, rotuloDocumento } from '../utils/formatacao'
 import { nomeParaExibir } from '../utils/formatacao'
 import { fotoDaConta } from '../utils/contaLocal'
 import { abrirWhatsappSuporte } from '../utils/whatsapp'
 import './Cadastro.css'
-
-function formatarData(raw: string | null | undefined): string | null {
-  if (!raw?.trim()) return null
-  const partes = raw.split(' ')[0].split('-')
-  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : null
-}
 
 /** "a, b; c" → ["a", "b", "c"], sem vazios. */
 function separarLista(raw: string | null | undefined): string[] {
@@ -28,13 +22,6 @@ function separarLista(raw: string | null | undefined): string[] {
     .split(/[;,\n]/)
     .map((s) => s.trim())
     .filter(Boolean)
-}
-
-function formatarDocumento(doc: string): string {
-  const d = doc.replace(/\D/g, '')
-  if (d.length === 11) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
-  if (d.length === 14) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`
-  return doc
 }
 
 /**
@@ -75,13 +62,13 @@ export default function Cadastro() {
       await navigator.clipboard.writeText(texto)
       mostrarAvisoCopiado('Copiado')
     } catch {
-      toast('Não foi possível copiar.')
+      toast('Não foi possível copiar agora.')
     }
   }
 
   const nome = cliente?.client_complete_name?.trim() ? nomeParaExibir(cliente.client_complete_name) : 'Não informado'
   const documento = cliente?.client_doc1?.trim() ?? ''
-  const desde = formatarData(cliente?.client_date_cad)
+  const desde = formatarDataBr(cliente?.client_date_cad) || null
   const telefones = separarLista(cliente?.client_phones)
   const emails = separarLista(cliente?.client_emails)
   const enderecosOrdenados = [...enderecos].sort((a, b) => Number(b.padrao) - Number(a.padrao))

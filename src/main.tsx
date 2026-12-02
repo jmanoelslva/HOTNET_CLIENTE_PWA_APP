@@ -9,7 +9,7 @@ import { iniciarAtualizacaoApp } from './utils/atualizacaoApp.ts'
 import './index.css'
 import App from './App.tsx'
 
-// Antes do primeiro render, pra não piscar no tema errado (flash of
+// Antes do primeiro render, para não piscar no tema errado (flash of
 // wrong theme) enquanto o React ainda nem montou.
 iniciarTema()
 // Versão nova sem fechar e abrir o app (ver utils/atualizacaoApp.ts).

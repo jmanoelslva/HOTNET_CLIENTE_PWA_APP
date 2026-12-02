@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ehSenhaPadrao, lembrarConta, marcarSenhaPadrao } from '../utils/contaLocal'
 import { marcarDesbloqueado } from '../utils/pinApp'
+import { limparCacheSessao } from '../utils/cacheSessao'
 import { aoExpirarSessao, buscarCadastroInfo, login as apiLogin, logout as apiLogout } from '../api/client'
 import { useToast } from '../components/Toast/useToast'
 import { SessionContext } from './session-context'
 
 /**
- * Estado de sessão simples, só em memória (igual ao SessaoAppState do app
- * Android: o cookie de sessão do Controllr também só existe em memória,
- * nunca é persistido em disco) — não estamos guardando CPF/senha
- * localmente. Mas o cookie de sessão (BRBOSCookie) em si é do navegador,
- * não da nossa memória: ele sobrevive a um F5. Por isso, ao montar,
- * confirmamos com o servidor se já existe uma sessão válida antes de
- * mandar pro login, senão TODO reload desconectaria o cliente à toa.
+ * Sessão em memória; a senha nunca é guardada. O cookie BRBOSCookie sobrevive ao
+ * recarregar, então ao montar confere com o servidor se a sessão ainda vale.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [logado, setLogado] = useState(false)
@@ -21,9 +17,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [erro, setErro] = useState<string | null>(null)
   const [cpf, setCpf] = useState<string | null>(null)
   const { toast } = useToast()
-  // Espelha "logado" num ref porque o ouvinte de sessão expirada (efeito
-  // logo abaixo) só registra a função uma vez — sem o ref ele ficaria preso
-  // ao "logado" (sempre false) capturado nesse primeiro render.
+  // Ref: o ouvinte de sessão expirada é registrado uma vez só.
   const logadoRef = useRef(false)
 
   useEffect(() => {
@@ -40,7 +34,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setLogado(true)
       })
       .catch(() => {
-        // Sem sessão válida (401/sessão expirada) — segue pro login normalmente.
+        // Sem sessão válida (401/sessão expirada) — segue para o login normalmente.
       })
       .finally(() => setVerificando(false))
   }, [])
@@ -48,6 +42,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const entrar = useCallback(async (usuario: string, senha: string) => {
     setCarregando(true)
     setErro(null)
+    limparCacheSessao()
     try {
       const somenteDigitos = usuario.replace(/\D/g, '')
       const resposta = await apiLogin(somenteDigitos, senha)
@@ -60,9 +55,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         marcarDesbloqueado()
         return true
       }
-      // A mensagem do servidor (ex: "Authentication failed for user [X]") é
-      // técnica e em inglês — trocamos por uma mensagem clara, em
-      // português (mesmo critério do AuthRepository do app Android).
+      // A mensagem do servidor é técnica e em inglês.
       setErro('CPF/CNPJ ou senha incorretos. Verifique e tente novamente.')
       return false
     } catch {
@@ -76,26 +69,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const sair = useCallback(async () => {
     try {
       await apiLogout()
+    } catch {
+      // Sem rede ou sessão já encerrada: sai do mesmo jeito.
     } finally {
+      limparCacheSessao()
       setLogado(false)
       setCpf(null)
     }
   }, [])
 
-  // Ouvinte global de "sessão expirada" (ver aoExpirarSessao em client.ts)
-  // — dispara em qualquer 401 fora de /login ou /session/logout, vindo de
-  // qualquer tela. Sem isso, quando o lease de 10min do Controllr vence
-  // (ver README, "Sessão: persistência e expiração"), nada avisava o
-  // cliente nem tirava ele da tela protegida; ele só via os dados pararem
-  // de carregar. Só reage se já havia sessão de fato nesta aba — a própria
-  // checagem inicial (useEffect acima) também bate 401 num visitante sem
-  // cookie nenhum, e isso não é "sessão expirou", é só "nunca logou".
+  // Sessão expirada em qualquer tela: avisa e volta ao login. Só reage se havia
+  // sessão; a checagem inicial também recebe 401 de quem nunca entrou.
   useEffect(() => {
     aoExpirarSessao(() => {
       if (!logadoRef.current) return
       logadoRef.current = false
       toast('Sua sessão expirou. Faça login novamente.', 'info')
-      sair().catch(() => {})
+      void sair()
     })
     return () => aoExpirarSessao(null)
   }, [sair, toast])

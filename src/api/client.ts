@@ -1,13 +1,6 @@
 /**
- * Cliente HTTP pro backend Controllr/BRbyte (controllr.hotnet.net.br), reaproveitando
- * as mesmas particularidades já confirmadas e documentadas no app Android
- * (ver README do projeto Android, seção "Backend (Controllr/BRbyte)").
- *
- * Todas as chamadas passam por "/api/..." — em desenvolvimento, o proxy do
- * Vite (vite.config.ts) repassa pra controllr.hotnet.net.br; em produção, é o
- * servidor web (Apache/Nginx) que precisa fazer esse mesmo reverse proxy,
- * pra manter tudo na mesma origem do navegador e evitar problema de CORS
- * (ver README.md, seção "Deploy em produção").
+ * Cliente do Controllr. Tudo passa por /api (proxy do Vite em dev, do Apache/Nginx em
+ * produção): mesma origem, cookie de sessão BRBOSCookie sem CORS.
  */
 
 const API_BASE = '/api'
@@ -19,7 +12,7 @@ export function ehMensagemDeLoginRecusado(mensagem: string | undefined): boolean
   return /login failure|unauthorized|authentication failed/i.test(mensagem ?? '')
 }
 
-/** Texto pro cliente a partir do status HTTP, como MensagemErro.deCodigoHttp no app Android. */
+/** Texto para o cliente a partir do status HTTP, como MensagemErro.deCodigoHttp no app Android. */
 export function mensagemDeStatus(status: number): string {
   if (status === 401 || status === 403) return 'Sua sessão expirou. Faça login novamente.'
   if (status === 404) return 'Não encontramos essa informação no momento.'
@@ -41,61 +34,28 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Aviso de sessão expirada pro resto do app — este módulo é código comum
- * (fora de componente React), não dá pra chamar useSessao()/useToast()
- * diretamente daqui. `SessionProvider` (SessionContext.tsx) se registra
- * como ouvinte ao montar, e é quem realmente desloga (sair()) e mostra o
- * toast — sem isso, um 401 por sessão expirada em qualquer tela (exceto
- * Boletos, que trata local) passava batido: nada tirava o cliente da tela
- * protegida nem avisava, ele só via os dados pararem de carregar.
- */
+/** SessionProvider registra aqui quem desloga e avisa quando a sessão cai. */
 let ouvinteSessaoExpirada: (() => void) | null = null
 
 export function aoExpirarSessao(ouvinte: (() => void) | null): void {
   ouvinteSessaoExpirada = ouvinte
 }
 
-/**
- * POST com corpo application/x-www-form-urlencoded — é o formato que
- * TODOS os endpoints do Controllr esperam (confirmado no app Android).
- * Sempre manda cookies (credentials: 'include'), já que a sessão é
- * mantida via cookie BRBOSCookie, não por token no header.
- */
-async function post<T>(path: string, campos: Record<string, string | number | undefined>): Promise<T> {
-  const corpo = new URLSearchParams()
-  for (const [chave, valor] of Object.entries(campos)) {
-    if (valor !== undefined) corpo.append(chave, String(valor))
-  }
-
-  let response: Response
+/** fetch só lança em falha de rede: vira mensagem clara em vez de "Failed to fetch". */
+async function requisitar(path: string, init: RequestInit): Promise<Response> {
   try {
-    response = await fetch(`${API_BASE}/${path}`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: corpo.toString(),
-    })
+    return await fetch(`${API_BASE}/${path}`, { method: 'POST', credentials: 'include', ...init })
   } catch {
-    // fetch só lança em falha de rede (sem internet, DNS, proxy fora): antes a tela mostrava
-    // o texto cru do navegador ("Failed to fetch").
     throw new ApiError(MENSAGEM_SEM_CONEXAO)
   }
+}
 
-  // IMPORTANTE (mesmo quirk do app Android, ver SessionExpiredInterceptor.kt):
-  // a própria chamada de /login NÃO deve ser tratada como "sessão expirada"
-  // — uma senha errada bate no mesmo padrão (401, ou 200 com
-  // {"success": false, "message": "Login Failure"/"Authentication failed..."}),
-  // mas ali é só uma falha de login normal, não uma sessão que caiu.
-  const ehLogin = path === 'login'
-  // session/logout também fica de fora: se a sessão já caiu no servidor,
-  // o próprio logout (chamado pelo ouvinte de sessão expirada, ver acima)
-  // bate 401 de novo — sem essa exceção, isso reacionaria o ouvinte e
-  // entraria num loop (expirou → desloga → logout 401 → "expirou" de novo).
-  const ehLogout = path === 'session/logout'
-
-  // Proxy fora ou erro do servidor pode devolver uma página HTML em vez de JSON: antes o
-  // response.json() lançava SyntaxError e a tela mostrava a mensagem técnica.
+/**
+ * Lê o JSON (HTML de erro do proxy vira {}) e trata sessão expirada: 401 ou 200 com
+ * "Login failure". Em /login isso é só senha errada; em session/logout, reagir de novo
+ * entraria em ciclo (expirou → sai → logout 401 → expirou).
+ */
+async function lerResposta<T>(path: string, response: Response): Promise<T> {
   let json: { success?: boolean; message?: string }
   try {
     json = (await response.json()) as { success?: boolean; message?: string }
@@ -103,9 +63,9 @@ async function post<T>(path: string, campos: Record<string, string | number | un
     json = {}
   }
 
-  if (!ehLogin) {
+  if (path !== 'login') {
     if (response.status === 401 || (json.success === false && ehMensagemDeLoginRecusado(json.message))) {
-      if (!ehLogout) ouvinteSessaoExpirada?.()
+      if (path !== 'session/logout') ouvinteSessaoExpirada?.()
       throw new SessaoExpiradaError()
     }
     if (!response.ok) {
@@ -114,6 +74,19 @@ async function post<T>(path: string, campos: Record<string, string | number | un
   }
 
   return json as T
+}
+
+/** POST x-www-form-urlencoded, o formato de todos os endpoints do Controllr. */
+async function post<T>(path: string, campos: Record<string, string | number | undefined>): Promise<T> {
+  const corpo = new URLSearchParams()
+  for (const [chave, valor] of Object.entries(campos)) {
+    if (valor !== undefined) corpo.append(chave, String(valor))
+  }
+  const response = await requisitar(path, {
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: corpo.toString(),
+  })
+  return lerResposta<T>(path, response)
 }
 
 export interface LoginResponse {
@@ -149,7 +122,7 @@ export interface FaturaDto {
   invoice_amount_paid?: string
   obs_pk?: number
   add_observation?: boolean
-  // Taxas percentuais (não valor em R$) usadas pra calcular o valor com
+  // Taxas percentuais (não valor em R$) usadas para calcular o valor com
   // encargos no cliente — "invoice_amount_document" é sempre o valor
   // ORIGINAL, sem multa/juros (confirmado no painel do cliente).
   invoice_rate_fine?: string
@@ -165,7 +138,7 @@ export interface FaturaListResponse {
 /**
  * Lista os boletos do cliente logado — mesmo endpoint do app Android
  * (invoice_ctl/invoice/list), mesma ordenação por vencimento decrescente.
- * `limit` é usado pra descobrir todos os contratos do cliente a partir
+ * `limit` é usado para descobrir todos os contratos do cliente a partir
  * das faturas (ver src/api/contratos.ts) — invoice/list nunca falha em
  * trazer todos os contract_pk, ao contrário do contract/list puro.
  */
@@ -277,7 +250,7 @@ export interface InformarPagamentoResponse {
 }
 
 /**
- * Informa pagamento de um boleto pra liberação temporária da conexão.
+ * Informa pagamento de um boleto para liberação temporária da conexão.
  */
 export function informarPagamento(invoicePk: number, contractPk: number): Promise<InformarPagamentoResponse> {
   return post<InformarPagamentoResponse>('invoice_ctl/invoice/inform', {
@@ -287,13 +260,9 @@ export function informarPagamento(invoicePk: number, contractPk: number): Promis
   })
 }
 
-/**
- * URL do boleto em PDF/impressão, pronta pra abrir em nova aba — passa
- * pelo mesmo proxy de "/api" (ver vite.config.ts / README, seção de
- * produção), então os cookies de sessão já rewriteados valem aqui também.
- */
+/** URL de impressão do boleto, pelo proxy /api (vale o cookie de sessão). */
 export function urlImpressaoBoleto(invoicePk: number, recibo = false): string {
-  // layout_type=2: recibo do sistema (o mesmo do painel do cliente), só pra fatura paga.
+  // layout_type=2: recibo do sistema (o mesmo do painel do cliente), só para fatura paga.
   return `${API_BASE}/invoice_ctl/invoice/print_layout?invoice_pk=${invoicePk}${recibo ? '&layout_type=2' : ''}`
 }
 
@@ -312,7 +281,7 @@ export interface ConsumoDiaDto {
   plan_name?: string
   usage_date?: string
   // Apesar do nome "_byte", confirmado comparando com o painel real que
-  // esses valores vêm em KB — a conversão pra bytes é feita em
+  // esses valores vêm em KB — a conversão para bytes é feita em
   // src/api/consumo.ts, igual ao app Android.
   usage_rx_byte?: number
   usage_tx_byte?: number
@@ -326,7 +295,7 @@ export interface UsageListDayResponse {
 
 /**
  * Consumo diário de internet do cliente logado — aaa_ctl/usage/list_day,
- * já escopado pra sessão de cliente, filtrado por período via "where".
+ * já escopado para sessão de cliente, filtrado por período via "where".
  */
 export function buscarConsumoDiario(where: string): Promise<UsageListDayResponse> {
   return post<UsageListDayResponse>('aaa_ctl/usage/list_day', { where })
@@ -419,7 +388,7 @@ export interface EnderecoDto {
 }
 
 /**
- * TODOS os endereços cadastrados pro cliente logado (pode ter mais de
+ * TODOS os endereços cadastrados para o cliente logado (pode ter mais de
  * um, ex: um por contrato/instalação) — controllrctl/cadastre/address.
  * IMPORTANTE, confirmado no app Android: esse endpoint exige corpo
  * VAZIO (sem "action" nem nenhum outro campo) — mandar algo faz o
@@ -435,7 +404,7 @@ export function buscarCadastroEnderecos(): Promise<{
 
 /**
  * Dados cadastrais do cliente logado — controllrctl/cadastre/info. Usado
- * só pra resolver o client_pk (obrigatório pra abrir chamado de suporte);
+ * só para resolver o client_pk (obrigatório para abrir chamado de suporte);
  * formato da resposta não é 100% documentado, por isso "results" é
  * tratado como array OU objeto único (ver src/api/suporte.ts).
  */
@@ -448,7 +417,7 @@ export function buscarCadastroInfo(): Promise<{
 }
 
 /**
- * Fallback pra resolver o client_pk quando cadastre/info falha —
+ * Fallback para resolver o client_pk quando cadastre/info falha —
  * controllrctl/client/list filtrado por CPF/CNPJ.
  */
 export function buscarClientePorCpf(cpf: string): Promise<{ success?: boolean; message?: string; results?: ClientDto[] }> {
@@ -578,52 +547,21 @@ export function criarOperacaoChamado(
 }
 
 /**
- * URL de um anexo de chamado, pronta pra exibir/baixar — mesmo esquema
+ * URL de um anexo de chamado, pronta para exibir/baixar — mesmo esquema
  * de proxy das outras URLs de impressão (ver urlImpressaoBoleto).
  */
 export function urlAnexoChamado(ticketPk: number, arquivo: string): string {
-  // Nome vem do servidor: codificado, um "../" no nome não aponta pra outro endereço da API.
+  // Nome vem do servidor: codificado, um "../" no nome não aponta para outro endereço da API.
   return `${API_BASE}/support_ctl/annex/view/${ticketPk}/${encodeURIComponent(arquivo)}`
 }
 
-/**
- * Envia um anexo (foto, vídeo ou qualquer arquivo) a um chamado —
- * support_ctl/annex/upload, multipart com só "file" e "ticket_pk". Não
- * reaproveita post() porque o corpo aqui é FormData (o navegador define
- * o Content-Type/boundary sozinho — definir manualmente quebraria o
- * multipart).
- */
+/** Anexo (multipart: file + ticket_pk); o navegador define o Content-Type com o boundary. */
 export async function enviarAnexoChamado(ticketPk: number, arquivo: File): Promise<{ success?: boolean; message?: string }> {
   const corpo = new FormData()
   corpo.append('file', arquivo)
   corpo.append('ticket_pk', String(ticketPk))
-
-  let response: Response
-  try {
-    response = await fetch(`${API_BASE}/support_ctl/annex/upload`, {
-      method: 'POST',
-      credentials: 'include',
-      body: corpo,
-    })
-  } catch {
-    throw new ApiError(MENSAGEM_SEM_CONEXAO)
-  }
-
-  if (response.status === 401) {
-    ouvinteSessaoExpirada?.()
-    throw new SessaoExpiradaError()
-  }
-
-  let json: { success?: boolean; message?: string }
-  try {
-    json = (await response.json()) as { success?: boolean; message?: string }
-  } catch {
-    json = {}
-  }
-  if (!response.ok || json.success === false) {
-    throw new ApiError(json.message || 'Não foi possível enviar o anexo.')
-  }
-  return json
+  const path = 'support_ctl/annex/upload'
+  return lerResposta(path, await requisitar(path, { body: corpo }))
 }
 
 export { post }

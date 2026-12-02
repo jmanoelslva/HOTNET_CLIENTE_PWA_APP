@@ -110,7 +110,7 @@ export function vincularContratos(consumo: ConsumoPorContrato[], contratos: Cont
     .sort((a, b) => (a.contractNumber ?? a.cpePk) - (b.contractNumber ?? b.cpePk))
 }
 
-/** Com 2+ conexões, busca os contratos pra mostrar o número de cada uma; falha mantém o ID. */
+/** Com 2+ conexões, busca os contratos para mostrar o número de cada uma; falha mantém o ID. */
 export async function comNumeroDoContrato(
   consumo: ConsumoPorContrato[],
   buscarContratos: () => Promise<Contrato[]>,

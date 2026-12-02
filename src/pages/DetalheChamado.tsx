@@ -20,24 +20,19 @@ import {
 import type { TicketDto } from '../api/client'
 import { useToast } from '../components/Toast/useToast'
 import Skeleton from '../components/Skeleton'
+import { formatarDataBr } from '../utils/formatacao'
 import './DetalheChamado.css'
 
 const INTERVALO_ATUALIZACAO_MS = 10_000
 
+/** "yyyy-MM-dd HH:mm:ss" → "dd/MM/yyyy HH:mm". */
 function formatarDataHora(data: string | null): string {
   if (!data) return ''
-  const partes = data.split(' ')
-  const dataParte = partes[0]?.split('-')
-  const horaParte = partes[1]?.slice(0, 5)
-  if (dataParte?.length === 3) {
-    return `${dataParte[2]}/${dataParte[1]}/${dataParte[0]}${horaParte ? ` ${horaParte}` : ''}`
-  }
-  return data
+  const hora = data.split(' ')[1]?.slice(0, 5)
+  return `${formatarDataBr(data)}${hora ? ` ${hora}` : ''}`
 }
 
-/** "YYYY-MM-DD HH:mm:ss", mesmo formato que op_date_create — usado só pra
- * carimbar a mensagem otimista (ver aoEnviarTexto) com algo que
- * formatarDataHora sabe exibir. */
+/** "YYYY-MM-DD HH:mm:ss" (formato de op_date_create), para a mensagem otimista. */
 function agoraNoFormatoDoServidor(): string {
   const agora = new Date()
   const par = (n: number) => String(n).padStart(2, '0')
@@ -73,10 +68,7 @@ export default function DetalheChamado() {
   }, [pk, chamadoDaLista])
 
   const [operacoes, setOperacoes] = useState<OperacaoChamado[]>([])
-  // Mensagens de texto enviadas mas ainda não confirmadas pelo servidor —
-  // aparecem na hora, sem esperar o próximo fetch (que pode demorar até
-  // o intervalo de atualização, ou nem trazer a mensagem ainda por
-  // atraso do próprio backend). Removidas assim que o fetch confirma.
+  // Mensagens enviadas e ainda não confirmadas pelo servidor (mostradas na hora).
   const [pendentes, setPendentes] = useState<OperacaoChamado[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
@@ -89,28 +81,29 @@ export default function DetalheChamado() {
   const inputArquivoRef = useRef<HTMLInputElement>(null)
   const inputMensagemRef = useRef<HTMLInputElement>(null)
   const fimDaListaRef = useRef<HTMLDivElement>(null)
-  // Quantidade de mensagens na última carga — em ref pra comparar sem
-  // depender de "operacoes" no closure do setInterval (que ficaria
-  // desatualizado, já que o efeito só reagenda quando "pk" muda).
+  // Refs: lidos pelo setInterval, que só é recriado quando pk muda.
   const qtdMensagensRef = useRef(0)
+  const buscandoRef = useRef(false)
+  const resolvidoRef = useRef(resolvido)
+  useEffect(() => {
+    resolvidoRef.current = resolvido
+  }, [resolvido])
 
-  // Pausa o polling com a aba/app em segundo plano (document.hidden) —
-  // sem isso, o app continua gastando dados/bateria a cada 10s mesmo
-  // minimizado, o que pesa mais pra quem já está numa conexão ruim
-  // (justamente o público de um portal de cliente de internet). Ao voltar
-  // pro primeiro plano, busca na hora (não espera o próximo tick) e
-  // retoma o intervalo.
+  // Atualiza a cada 10 s só com o app visível e o chamado aberto.
   useEffect(() => {
     if (!Number.isFinite(pk)) return
     carregar(true)
+    const atualizar = () => {
+      if (!resolvidoRef.current) carregar(false)
+    }
     let intervalo: ReturnType<typeof setInterval> | null =
-      document.visibilityState === 'visible' ? setInterval(() => carregar(false), INTERVALO_ATUALIZACAO_MS) : null
+      document.visibilityState === 'visible' ? setInterval(atualizar, INTERVALO_ATUALIZACAO_MS) : null
 
     function aoMudarVisibilidade() {
       if (document.visibilityState === 'visible') {
         if (intervalo == null) {
-          carregar(false)
-          intervalo = setInterval(() => carregar(false), INTERVALO_ATUALIZACAO_MS)
+          atualizar()
+          intervalo = setInterval(atualizar, INTERVALO_ATUALIZACAO_MS)
         }
       } else if (intervalo != null) {
         clearInterval(intervalo)
@@ -127,6 +120,9 @@ export default function DetalheChamado() {
   }, [pk])
 
   async function carregar(mostrarCarregando: boolean) {
+    // Rede lenta: não sobrepõe buscas (a resposta antiga sobrescreveria a nova).
+    if (buscandoRef.current && !mostrarCarregando) return
+    buscandoRef.current = true
     if (mostrarCarregando) setCarregando(true)
     try {
       const dados = await buscarOperacoes(pk)
@@ -135,25 +131,22 @@ export default function DetalheChamado() {
       setOperacoes(dados)
       setPendentes((atual) => descartarPendentesConfirmadas(atual, dados))
       setErro(null)
-      // Só rola pro fim na carga inicial ou quando chega mensagem nova —
-      // nas atualizações silenciosas de fundo (a cada 10s) sem novidade,
-      // não puxa a tela de quem estiver lendo mensagens antigas.
+      // Rola para o fim só na carga inicial ou com mensagem nova.
       if (mostrarCarregando || chegouMensagemNova) {
         setTimeout(() => fimDaListaRef.current?.scrollIntoView({ block: 'end' }), 0)
       }
     } catch {
       if (mostrarCarregando) setErro('Não foi possível carregar as mensagens deste chamado.')
     } finally {
+      buscandoRef.current = false
       if (mostrarCarregando) setCarregando(false)
     }
   }
 
-  /** Envia qualquer texto pro chamado — reaproveitado pela mensagem digitada e pela localização. */
+  /** Envia texto ao chamado (mensagem digitada ou localização). */
   async function aoEnviarTexto(texto: string, aoConcluir?: () => void) {
     setEnviando(true)
-    // Mostra a mensagem na hora (sem esperar o servidor confirmar) e já
-    // rola pro fim — resolve o problema de mandar uma mensagem e ela não
-    // aparecer até a próxima atualização automática.
+    // Mostra na hora, sem esperar o servidor.
     const otimista: OperacaoChamado = {
       opPk: -Date.now(),
       texto,
@@ -181,10 +174,7 @@ export default function DetalheChamado() {
     const texto = mensagem.trim()
     if (!texto) return
     aoEnviarTexto(texto, () => setMensagem(''))
-    // Clicar em "Enviar" tira o foco do campo de texto e o teclado do
-    // celular fecha sozinho — devolve o foco na hora (ainda dentro do
-    // mesmo gesto do usuário, senão o navegador ignora) pra só fechar
-    // quando o próprio usuário fechar.
+    // Devolve o foco no mesmo gesto: o teclado do celular continua aberto.
     inputMensagemRef.current?.focus()
   }
 
@@ -250,9 +240,7 @@ export default function DetalheChamado() {
         )}
       </header>
 
-      {/* role="log" + aria-live: leitor de tela anuncia mensagens novas
-          chegando via polling, sem precisar o cliente ficar navegando pra
-          "descobrir" que a equipe respondeu. */}
+      {/* role="log": o leitor de tela anuncia respostas novas. */}
       <div className="detalhe-chat" role="log" aria-live="polite" aria-relevant="additions">
         {carregando &&
           [0, 1, 2].map((indice) => (

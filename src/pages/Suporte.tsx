@@ -25,6 +25,7 @@ import Skeleton from '../components/Skeleton'
 import EstadoVazio from '../components/EstadoVazio'
 import PullToRefresh from '../components/PullToRefresh'
 import { CORES } from '../utils/cores'
+import { formatarDataBr } from '../utils/formatacao'
 import './Suporte.css'
 
 const TAMANHO_PAGINA = 20
@@ -51,7 +52,7 @@ function iconeParaCategoria(nome: string): IconType {
 }
 
 // Uma cor por categoria (reaproveitando a mesma paleta usada nos badges
-// do menu/Faq), pra bater o olho na categoria sem precisar ler o texto —
+// do menu/Faq), para bater o olho na categoria sem precisar ler o texto —
 // categoria desconhecida cai numa cor neutra.
 const COR_PADRAO_CATEGORIA = CORES.textoDesabilitado
 const CORES_CATEGORIA: Record<string, string> = {
@@ -68,14 +69,6 @@ const CORES_CATEGORIA: Record<string, string> = {
 
 function corParaCategoria(nome: string): string {
   return CORES_CATEGORIA[nome.trim().toLowerCase()] ?? COR_PADRAO_CATEGORIA
-}
-
-function formatarData(data: string | null | undefined): string | null {
-  if (!data) return null
-  const soData = data.split(' ')[0]
-  const partes = soData.split('-')
-  if (partes.length === 3) return `${partes[2]}/${partes[1]}/${partes[0]}`
-  return soData
 }
 
 export default function Suporte() {
@@ -293,8 +286,8 @@ export default function Suporte() {
                   <span className="ticket-rodape">
                     <span>
                       {resolvido
-                        ? `Aberto em ${formatarData(chamado.ticket_date_create) ?? '—'} · Resolvido em ${formatarData(chamado.ticket_date_close) ?? '—'}`
-                        : `Aberto em ${formatarData(chamado.ticket_date_create) ?? '—'}`}
+                        ? `Aberto em ${formatarDataBr(chamado.ticket_date_create) || '—'} · Resolvido em ${formatarDataBr(chamado.ticket_date_close) || '—'}`
+                        : `Aberto em ${formatarDataBr(chamado.ticket_date_create) || '—'}`}
                     </span>
                     <span className="ticket-ver">
                       Ver conversa <MdKeyboardArrowRight size={18} aria-hidden="true" />
