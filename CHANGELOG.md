@@ -7,6 +7,76 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [1.1.4] - 2026-12-02
+
+Revisão geral do portal: correções, segurança, textos padronizados e código simplificado.
+
+### Corrigido
+
+- Versão nova do app recarregava a página na hora, apagando o que estava sendo digitado (chat, novo chamado); agora recarrega só na troca de tela ou ao voltar ao app.
+- Com PIN ativo, os avisos da conta (bloqueio, cancelamento) apareciam antes do PIN; agora o PIN vem primeiro.
+- App abria em branco com o armazenamento do navegador bloqueado.
+- Sair sem internet gerava erro não tratado.
+- Chat do chamado: buscas sobrepostas em rede lenta e atualização contínua de chamado já fechado.
+- Anexo no chat com sessão expirada mostrava erro genérico em vez de pedir novo login.
+- Botões em Arial em algumas telas (diagnóstico, entre outras); agora todos usam Manrope.
+
+### Alterado
+
+- Textos dos avisos em registro formal; "Já paguei" com a mesma mensagem na Início e em Boletos; mensagens de cópia e da aba Atrasado padronizadas.
+- Nome do cliente no mesmo formato em Login, Início e Perfil.
+- Ícone do aviso da conta no padrão do app; raios de borda na escala de tokens.
+- Dados do cliente e contratos reaproveitados por 60 s entre telas (menos requisições); puxar para atualizar sempre busca de novo.
+- Código: formatação de datas, documentos e valores unificada; armazenamento local, "Já paguei" e download de PDF em um só lugar; comentários enxutos.
+- Instalador: atualizar não tira mais o portal do ar (vhost provisório só na primeira instalação) e uma falha transitória do `apt-get update` não interrompe a atualização.
+- README reescrito conforme o app atual; textos do deploy em registro formal.
+
+### Segurança
+
+- Dependências do build corrigidas (minimatch, glob, terser): `npm audit` sem alertas.
+- CSP dos exemplos de servidor sem os domínios do Google Fonts (fontes locais) e com `blob:` em imagens.
+
+## [1.1.3] - 2026-11-23
+
+### Corrigido
+
+- Boletos: a aba Atrasado mostrava no máximo 3 boletos; agora mostra todos (o limite com "Ver mais" fica só na aba Pago).
+- O PIN do app não é mais pedido logo depois de entrar com CPF e senha.
+- Consumo: o selo "Hoje" sumia depois das 21h (data em UTC); agora usa a data local.
+- Suporte e Dúvidas: o botão do WhatsApp podia não abrir no iPhone.
+- Chat do chamado: ao recarregar, o cabeçalho volta a aparecer e o campo de envio some em chamado fechado.
+- Enviar localização no chat não trava mais o envio (limite de 15 segundos).
+- "Pagar agora" (conexão bloqueada) abre a aba Atrasado se houver boleto vencido, senão Em aberto.
+
+### Alterado
+
+- Login: campos reconhecidos pelo gerenciador de senhas do celular.
+- Chat: "Equipe HOTNET" no lugar de "Equipe Hotnet".
+
+## [1.1.2] - 2026-11-07
+
+### Segurança
+
+- glob e minimatch (build do service worker) trocados por versões corrigidas.
+
+### Alterado
+
+- Bibliotecas atualizadas dentro das versões compatíveis (React 19.3.1, React Router 7.18.5, plugin React do Vite, oxlint, tipos e testes).
+
+## [1.1.1] - 2026-11-07
+
+### Alterado
+
+- Topo fixo como no app nas telas principais.
+- Botão Pagar abre Boletos na aba do mais urgente.
+- Boletos sem nada a pagar mostram "Tudo em dia" com o último pagamento.
+- Textos e estados vazios alinhados aos do app; ícones maiores na tela inicial do celular.
+- Instalador: domínio cliente.* sugerido e servidor web detectado sozinho.
+
+### Corrigido
+
+- App instalado preso numa versão antiga: confere a versão publicada, limpa o cache e recarrega.
+
 ## [1.1.0] - 2026-11-06
 
 Portal com a cara e o jeito do app Android oficial da HOTNET (v2.5.5): telas,
@@ -106,7 +176,11 @@ estas mudanças a outro portal (SUPERSONIC), veja `docs/PORTE_SUPERSONIC.md`.
 - Número do contrato na conexão, mensagens de erro de rede e de sessão, QR
   Code inválido, nome de anexo e CPF no WhatsApp do login.
 
-[Não lançado]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.0...HEAD
+[Não lançado]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.4...HEAD
+[1.1.4]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.3...v1.1.4
+[1.1.3]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.2...v1.1.3
+[1.1.2]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.1...v1.1.2
+[1.1.1]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/releases/tag/v1.0.0
