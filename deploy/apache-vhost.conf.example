@@ -77,6 +77,11 @@
     ProxyPass        /api/ https://controllr.hotnet.net.br/
     ProxyPassReverse /api/ https://controllr.hotnet.net.br/
 
+    # Anexos do chat até 20 MB (o Apache não limita por padrão; igual ao Nginx).
+    <Location "/api/">
+        LimitRequestBody 20971520
+    </Location>
+
     # Logos e ícones das páginas de impressão do Controllr.
     ProxyPass        /public/ https://controllr.hotnet.net.br/public/
     ProxyPassReverse /public/ https://controllr.hotnet.net.br/public/

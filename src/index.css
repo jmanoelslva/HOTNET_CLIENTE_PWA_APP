@@ -124,7 +124,7 @@
 
   /* Largura do conteúdo principal (container centralizado de cada tela,
      inclusive a barra de navegação inferior) — um token só, em vez do
-     mesmo "max-width" repetido em cada arquivo de página, pra mudar a
+     mesmo "max-width" repetido em cada arquivo de página, para mudar a
      largura em todo o app editando um lugar só.
      100% de propósito: a barra de navegação inferior e o cabeçalho de
      cada tela precisam preencher a tela de ponta a ponta em QUALQUER

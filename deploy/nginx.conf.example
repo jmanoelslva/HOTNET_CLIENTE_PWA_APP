@@ -87,6 +87,9 @@ server {
     location /api/ {
         proxy_pass https://controllr.hotnet.net.br/;
 
+        # Padrão do Nginx (1m) recusa foto de câmera no anexo do chat com 413 em HTML.
+        client_max_body_size 20m;
+
         proxy_set_header Host controllr.hotnet.net.br;
         # IP de origem do cliente para o backend — sem isso, todo acesso via
         # este portal aparece para o Controllr com o IP DESTE SERVIDOR (o

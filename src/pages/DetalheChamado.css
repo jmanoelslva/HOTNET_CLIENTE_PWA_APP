@@ -3,7 +3,7 @@
   margin: 0 auto;
   /* dvh acompanha a barra de endereço dinâmica do navegador do celular —
      com 100vh puro, em algumas telas/estados a barra de digitação fica
-     empurrada pra fora da área realmente visível (mesmo ajuste feito na
+     empurrada para fora da área realmente visível (mesmo ajuste feito na
      Home, ver Home.css). */
   height: 100vh;
   height: 100dvh;
@@ -235,7 +235,7 @@
   flex: 1;
   /* Sem isso, um <input> não encolhe abaixo da largura mínima padrão do
      navegador (~170-200px) mesmo com flex:1 — em telas de celular mais
-     estreitas isso empurrava o botão "Enviar" pra fora da área visível. */
+     estreitas isso empurrava o botão "Enviar" para fora da área visível. */
   min-width: 0;
   height: 48px;
   border-radius: 24px;

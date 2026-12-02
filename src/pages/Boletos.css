@@ -152,7 +152,7 @@
 }
 
 /* Vencimento à esquerda, valor à direita, lado a lado — em vez de
-   empilhados, dá pra ver as duas informações mais importantes do boleto
+   empilhados, dá para ver as duas informações mais importantes do boleto
    de uma vez, sem precisar ler o card inteiro de cima a baixo. */
 .boleto-vencimento-valor {
   display: flex;
@@ -259,8 +259,8 @@
   justify-content: center;
   gap: 6px;
   /* 44px = alvo de toque mínimo recomendado (WCAG 2.5.5 / Material Design) —
-     eram 36px, pequeno demais pra tocar com conforto/precisão no celular.
-     min-height (não height fixo) pra rótulos longos poderem quebrar em
+     eram 36px, pequeno demais para tocar com conforto/precisão no celular.
+     min-height (não height fixo) para rótulos longos poderem quebrar em
      duas linhas numa coluna estreita sem cortar o texto. */
   min-height: 44px;
   padding: 8px 14px;
