@@ -321,6 +321,9 @@ publicar_final_nginx() {
     -e "s/cliente\.hotnet\.net\.br/$DOMINIO/g" \
     -e "s#/var/www/hotnet-web/dist#$PUBLISH_DIR#g" \
     "$TEMPLATE_DIR/nginx.conf.example" > "/etc/nginx/sites-available/$DOMINIO.conf"
+  # Nginx < 1.25.1 não conhece "http2 on;": volta para "listen ... http2".
+  printf '%s\n' 1.25.1 "$(nginx -v 2>&1 | grep -oE '[0-9]+(\.[0-9]+)+')" | sort -V -C ||
+    sed -i -e '/^ *http2 on;$/d' -e 's/\(listen .*443 ssl\);/\1 http2;/' "/etc/nginx/sites-available/$DOMINIO.conf"
   nginx -t
   systemctl reload nginx
 }
