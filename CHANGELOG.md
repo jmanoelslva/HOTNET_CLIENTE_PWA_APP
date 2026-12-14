@@ -7,8 +7,20 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [1.1.5] - 2026-12-14
+
+Revisão de telas e dependências: situação da conexão sem falso alarme e ferramentas de build atualizadas.
+
+### Corrigido
+
+- Início: sem consumo registrado no mês (cliente novo, dia 1), a faixa de conexão dizia para conferir a internet do celular; agora a situação é consultada pela conexão do contrato e, se não for possível, o texto não culpa o celular.
+- Teste de velocidade: a mesma situação mostrava "Roteador sem conexão" e bloqueava o teste; agora mostra "Não foi possível verificar" e deixa medir.
+- Dúvidas: "1 perguntas" passou a "1 pergunta".
+- Chat do chamado: anexo acima de 20 MB é recusado antes do envio, com aviso claro, em vez de erro genérico do servidor.
+
 ### Alterado
 
+- Dependências: TypeScript 7, vitest 5, jsdom 31, jest-dom 8, vite-plugin-pwa 2 e atualizações dentro das faixas (vite 8.4.3, oxlint 1.98); precache e service worker conferidos.
 - **Instalador (Nginx):** vhost com `http2 on;` no lugar de `listen ... http2`, que gera aviso desde o Nginx 1.25.1;
   em Nginx mais antigo o instalador volta para a forma anterior.
 
@@ -181,7 +193,8 @@ estas mudanças a outro portal (SUPERSONIC), veja `docs/PORTE_SUPERSONIC.md`.
 - Número do contrato na conexão, mensagens de erro de rede e de sessão, QR
   Code inválido, nome de anexo e CPF no WhatsApp do login.
 
-[Não lançado]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.4...HEAD
+[Não lançado]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.5...HEAD
+[1.1.5]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/jmanoelslva/HOTNET_CLIENTE_PWA_APP/compare/v1.1.1...v1.1.2
