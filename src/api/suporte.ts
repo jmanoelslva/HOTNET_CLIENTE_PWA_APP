@@ -170,7 +170,13 @@ export async function enviarMensagem(ticketPk: number, texto: string): Promise<v
   }
 }
 
+// Mesmo limite do proxy (LimitRequestBody / client_max_body_size nos exemplos de deploy).
+export const TAMANHO_MAX_ANEXO = 20 * 1024 * 1024
+
 export async function enviarAnexoChamado(ticketPk: number, arquivo: File): Promise<void> {
+  if (arquivo.size > TAMANHO_MAX_ANEXO) {
+    throw new ApiError('Arquivo acima de 20 MB. Escolha um arquivo menor.')
+  }
   const resposta = await apiEnviarAnexoChamado(ticketPk, arquivo)
   if (resposta.success === false) {
     throw new ApiError(resposta.message ?? 'Não foi possível enviar o anexo.')

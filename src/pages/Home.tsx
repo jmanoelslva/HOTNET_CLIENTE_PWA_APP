@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useSessao } from '../auth/useSessao'
 import { buscarDadosCliente } from '../api/cadastro'
 import { buscarContratos, type Contrato } from '../api/contratos'
-import { buscarConsumoDoMes, buscarSessaoAtualPorCpe, totalBytes, vincularContratos, type ConsumoPorContrato } from '../api/consumo'
+import { buscarConsumoDoMes, buscarSessaoAtualPorCpe, incluirConexoesSemConsumo, totalBytes, vincularContratos, type ConsumoPorContrato } from '../api/consumo'
 import { contarBoletosAtrasados, situacaoDosContratos } from '../api/situacao'
 import { listarBoletos, type FaturaDto } from '../api/client'
 import { useInformarPagamento } from '../hooks/useInformarPagamento'
@@ -44,7 +44,7 @@ const DESCRICAO: Record<EstadoConexao, string> = {
   online: 'Sua internet está funcionando normalmente.',
   offline: 'Não detectamos conexão ativa. Confira se o roteador está ligado.',
   verificando: 'Verificando os detalhes da sua conexão.',
-  indisponivel: 'Não conseguimos consultar sua conexão agora. Confira a internet do celular e puxe para atualizar.',
+  indisponivel: 'Não conseguimos consultar sua conexão agora. Puxe para atualizar; se a internet não funcionar, fale com a gente.',
   bloqueado: 'Identificamos um boleto em aberto neste contrato. Após a confirmação do pagamento, a conexão é liberada.',
   cancelado: 'Seu contrato foi cancelado. Fale com a gente se tiver alguma dúvida.',
 }
@@ -113,7 +113,7 @@ export default function Home() {
         buscarConsumoDoMes(new Date().getFullYear(), new Date().getMonth() + 1),
         buscarContratos().catch(() => [] as Contrato[]),
       ])
-      const dados = vincularContratos(consumo, listaContratos)
+      const dados = incluirConexoesSemConsumo(vincularContratos(consumo, listaContratos), listaContratos)
       setContratos(listaContratos)
       setConsumoContratos(dados)
       if (dados.length > 0) {

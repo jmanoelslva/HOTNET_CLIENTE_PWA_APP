@@ -110,6 +110,32 @@ export function vincularContratos(consumo: ConsumoPorContrato[], contratos: Cont
     .sort((a, b) => (a.contractNumber ?? a.cpePk) - (b.contractNumber ?? b.cpePk))
 }
 
+/**
+ * Conexões dos itens de contrato que ainda não têm consumo no mês (cliente novo, dia 1):
+ * entram com uso zero, para a situação da conexão ser consultada mesmo assim. Contrato
+ * cancelado (status 5) fica de fora.
+ */
+export function incluirConexoesSemConsumo(conexoes: ConsumoPorContrato[], contratos: Contrato[]): ConsumoPorContrato[] {
+  const vistas = new Set(conexoes.map((c) => c.cpePk))
+  const extras: ConsumoPorContrato[] = []
+  for (const contrato of contratos) {
+    if (contrato.status === 5) continue
+    for (const item of contrato.itens) {
+      if (item.cpePk == null || vistas.has(item.cpePk)) continue
+      vistas.add(item.cpePk)
+      extras.push({
+        cpePk: item.cpePk,
+        contractPk: contrato.id,
+        contractNumber: contrato.numero,
+        planoNome: contrato.plano ?? item.nome,
+        dias: [],
+      })
+    }
+  }
+  if (extras.length === 0) return conexoes
+  return [...conexoes, ...extras].sort((a, b) => (a.contractNumber ?? a.cpePk) - (b.contractNumber ?? b.cpePk))
+}
+
 /** Com 2+ conexões, busca os contratos para mostrar o número de cada uma; falha mantém o ID. */
 export async function comNumeroDoContrato(
   consumo: ConsumoPorContrato[],

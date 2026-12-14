@@ -118,7 +118,10 @@ export default function Faq() {
               </span>
               <span className="faq-categoria-nome">{categoria.nome}</span>
               <span className="faq-categoria-subtitulo">
-                {PERGUNTAS.filter((p) => p.categoriaId === categoria.id).length} perguntas
+                {(() => {
+                  const total = PERGUNTAS.filter((p) => p.categoriaId === categoria.id).length
+                  return `${total} ${total === 1 ? 'pergunta' : 'perguntas'}`
+                })()}
               </span>
             </button>
           ))}

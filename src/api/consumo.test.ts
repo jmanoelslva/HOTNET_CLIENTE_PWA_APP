@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comNumeroDoContrato, vincularContratos, type ConsumoPorContrato } from './consumo'
+import { comNumeroDoContrato, incluirConexoesSemConsumo, vincularContratos, type ConsumoPorContrato } from './consumo'
 import type { Contrato } from './contratos'
 
 function consumo(cpePk: number): ConsumoPorContrato {
@@ -30,6 +30,23 @@ describe('vincularContratos', () => {
     expect(vinculados.map((c) => c.contractNumber)).toEqual([2037, 2909, null])
     expect(vinculados.map((c) => c.contractPk)).toEqual([2089, 2987, null])
     expect(vinculados.map((c) => c.cpePk)).toEqual([2164, 3222, 9999])
+  })
+})
+
+describe('incluirConexoesSemConsumo', () => {
+  it('acrescenta a conexão do contrato sem consumo, sem repetir e sem contrato cancelado', () => {
+    const cancelado = { ...contrato(3000, 2950, 4444), status: 5 }
+    const resultado = incluirConexoesSemConsumo(
+      vincularContratos([consumo(2164)], [contrato(2089, 2037, 2164)]),
+      [contrato(2089, 2037, 2164), contrato(2987, 2909, 3222), cancelado],
+    )
+    expect(resultado.map((c) => c.cpePk)).toEqual([2164, 3222])
+    expect(resultado[1]).toMatchObject({ contractPk: 2987, contractNumber: 2909, planoNome: 'Plano 100Mbps', dias: [] })
+  })
+
+  it('sem itens com conexão devolve a mesma lista', () => {
+    const original = [consumo(1)]
+    expect(incluirConexoesSemConsumo(original, [])).toBe(original)
   })
 })
 

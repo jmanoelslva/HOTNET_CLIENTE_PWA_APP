@@ -3,7 +3,7 @@ import { MdHome, MdSmartphone } from 'react-icons/md'
 import { IcCheckCircle, IcSpeed, IcWarning, IcWifi, IcWifiOff } from '../components/IconesApp'
 import { useNavigate } from 'react-router-dom'
 import { buscarContratos } from '../api/contratos'
-import { buscarConsumoDoMes, buscarSessaoAtualPorCpe, vincularContratos } from '../api/consumo'
+import { buscarConsumoDoMes, buscarSessaoAtualPorCpe, incluirConexoesSemConsumo, vincularContratos } from '../api/consumo'
 import CabecalhoTela from '../components/CabecalhoTela'
 import BotaoFechar from '../components/BotaoFechar'
 import { BlocoBranco, LinhaItem, RotuloGrupo } from '../components/PadraoTelas'
@@ -37,7 +37,10 @@ function tipoDaRede(): TipoRede {
 export default function Velocidade() {
   const navigate = useNavigate()
   const [rede, setRede] = useState<TipoRede>(() => tipoDaRede())
-  const [roteador, setRoteador] = useState<{ online: boolean | null; tempo?: number; plano?: string | null }>({ online: null })
+  // online: null = verificando; 'indisponivel' = sem conexão para consultar ou consulta falhou.
+  const [roteador, setRoteador] = useState<{ online: boolean | null | 'indisponivel'; tempo?: number; plano?: string | null }>({
+    online: null,
+  })
   const [medirMesmoAssim, setMedirMesmoAssim] = useState(false)
 
   useEffect(() => {
@@ -58,16 +61,16 @@ export default function Velocidade() {
           buscarConsumoDoMes(new Date().getFullYear(), new Date().getMonth() + 1),
           buscarContratos().catch(() => []),
         ])
-        const conexoes = vincularContratos(consumo, contratos)
+        const conexoes = incluirConexoesSemConsumo(vincularContratos(consumo, contratos), contratos)
         const principal = conexoes[0]
         if (!principal) {
-          if (!cancelado) setRoteador({ online: false, plano: contratos[0]?.plano ?? null })
+          if (!cancelado) setRoteador({ online: 'indisponivel', plano: contratos[0]?.plano ?? null })
           return
         }
         const sessao = await buscarSessaoAtualPorCpe(principal.cpePk)
         if (!cancelado) setRoteador({ online: sessao != null, tempo: sessao?.tempoOnlineSegundos, plano: principal.planoNome })
       } catch {
-        if (!cancelado) setRoteador({ online: false })
+        if (!cancelado) setRoteador({ online: 'indisponivel' })
       }
     })()
     return () => {
@@ -114,6 +117,9 @@ export default function Velocidade() {
         )}
         {roteador.online === false && (
           <LinhaItem icone={IcWarning} tom="perigo" titulo="Roteador sem conexão" rotulo="Equipamento da sua casa" />
+        )}
+        {roteador.online === 'indisponivel' && (
+          <LinhaItem icone={MdHome} tom="neutra" titulo="Não foi possível verificar" rotulo="Equipamento da sua casa" />
         )}
         {roteador.plano && <LinhaItem icone={IcSpeed} tom="primaria" rotulo="Plano contratado" titulo={roteador.plano} />}
       </BlocoBranco>

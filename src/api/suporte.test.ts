@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest'
-import { descartarPendentesConfirmadas } from './suporte'
+import { describe, expect, it, vi } from 'vitest'
+import { descartarPendentesConfirmadas, enviarAnexoChamado, TAMANHO_MAX_ANEXO } from './suporte'
+
+describe('enviarAnexoChamado', () => {
+  it('recusa arquivo acima de 20 MB sem chamar o servidor', async () => {
+    const fetchEspiao = vi.spyOn(globalThis, 'fetch')
+    const grande = new File(['x'], 'video.mp4')
+    Object.defineProperty(grande, 'size', { value: TAMANHO_MAX_ANEXO + 1 })
+    await expect(enviarAnexoChamado(1, grande)).rejects.toThrow('Arquivo acima de 20 MB')
+    expect(fetchEspiao).not.toHaveBeenCalled()
+    fetchEspiao.mockRestore()
+  })
+})
 import type { OperacaoChamado } from './suporte'
 
 function op(parcial: Partial<OperacaoChamado>): OperacaoChamado {
